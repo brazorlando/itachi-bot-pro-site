@@ -122,9 +122,9 @@ header{border-bottom:1px solid var(--border);padding:16px 24px;display:flex;just
 
     <section class="panel active" id="panel-overview">
       <div class="grid">
-        <div class="card"><h2>Comerciantes</h2><div class="stat" id="metricMerchants">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Contas registadas</p></div>
-        <div class="card"><h2>Executores</h2><div class="stat" id="metricDevices">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Dispositivos online</p></div>
-        <div class="card"><h2>Pedidos</h2><div class="stat" id="metricOrders">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Total</p></div>
+        <div class="card"><h2>Executores</h2><div class="stat" id="metricDevices">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">APKs ligadas agora</p></div>
+        <div class="card"><h2>WhatsApp</h2><div class="stat" id="metricWhatsApp">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Sessões ligadas / total</p></div>
+        <div class="card"><h2>Servidor</h2><div class="stat" id="metricUptime">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Tempo ligado</p></div>
         <div class="card wide">
           <h2>Administração de contas</h2>
           <p>Consultar e gerir comerciantes, verificar contas e activar subscrições. Todas as acções dependem do backend e ficam registadas no servidor.</p>
@@ -206,12 +206,14 @@ header{border-bottom:1px solid var(--border);padding:16px 24px;display:flex;just
   </div>
 </main>
 
+<script src="./config.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const API='/backend';
+const API=String(window.ITACHI_API_URL||'/backend').replace(/\/$/,'');
 
 function adminKey(){try{return sessionStorage.getItem('itachi_admin_key')||'';}catch{return '';}}
+function clearAdminKey(){try{sessionStorage.removeItem('itachi_admin_key');}catch{}}
 
 async function adminFetch(path,method='GET',data){
   const key=adminKey();
@@ -220,8 +222,8 @@ async function adminFetch(path,method='GET',data){
   if(data!==undefined)headers['Content-Type']='application/json';
   const r=await fetch(API+path,{method,headers,body:data!==undefined?JSON.stringify(data):undefined,cache:'no-store'});
   const t=await r.text();let parsed;
-  try{parsed=JSON.parse(t);}catch{throw new Error('Resposta inválida (HTTP '+r.status+').');}
-  if(!r.ok)throw new Error(parsed.error||parsed.message||'Falha (HTTP '+r.status+').');
+  try{parsed=JSON.parse(t);}catch{const e=new Error('Resposta inválida (HTTP '+r.status+').');e.status=r.status;throw e;}
+  if(!r.ok){const e=new Error(parsed.error||parsed.message||'Falha (HTTP '+r.status+').');e.status=r.status;throw e;}
   return parsed;
 }
 function wait(msg){$('result').textContent=msg;}
@@ -239,7 +241,8 @@ async function verifyOwner(){
     $('adminContent').hidden=false;
     await Promise.all([loadOverview(),loadDiagnostics()]);
   }catch(e){
-    sessionStorage.removeItem('itachi_admin_key');
+    // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
+    if(e.status===401||e.status===403)clearAdminKey();
     $('locked').hidden=false;
     $('adminContent').hidden=true;
     $('lockedStatus').textContent=e.message;
@@ -248,15 +251,14 @@ async function verifyOwner(){
 
 async function loadOverview(){
   try{
-    // tenta rota dedicada; se não existir, cai para diagnóstico
-    let d;
-    try{ d=await adminFetch('/admin/overview'); }
-    catch{ d=await adminFetch('/admin/diagnostics'); }
-    $('metricMerchants').textContent=d.merchantsTotal??d.merchants??d.totalMerchants??'—';
-    $('metricDevices').textContent=d.devicesOnline??d.onlineDevices??d.devices??'—';
-    $('metricOrders').textContent=d.ordersTotal??d.orders??d.totalOrders??'—';
-    const ok=(d.ok!==false);
-    $('serverHealth').textContent=d.status||d.health||(ok?'OK':'Falha');
+    // Servidor V5: GET /admin/diagnostics -> {process:{uptimeSeconds}, database:{ok}, executor:{ok,connectedDevices}, whatsapp:{ok,sessions,connected}}
+    const d=await adminFetch('/admin/diagnostics');
+    const up=Number(d.process?.uptimeSeconds);
+    $('metricDevices').textContent=d.executor?.connectedDevices??'—';
+    $('metricWhatsApp').textContent=d.whatsapp?(d.whatsapp.connected??0)+' / '+(d.whatsapp.sessions??0):'—';
+    $('metricUptime').textContent=Number.isFinite(up)?(up>=86400?Math.floor(up/86400)+'d ':'')+Math.floor(up%86400/3600)+'h '+Math.floor(up%3600/60)+'m':'—';
+    const ok=d.database?.ok!==false;
+    $('serverHealth').textContent=ok?'Base de dados OK':'Base de dados em falha';
     $('serverHealth').className='tag '+(ok?'ready':'fail');
     wait('Métricas consultadas.');
   }catch(e){$('serverHealth').textContent='Falha';$('serverHealth').className='tag fail';wait('Falha: '+e.message);}
@@ -277,9 +279,10 @@ async function loadDeployment(){
   }catch(e){wait('Falha: '+e.message);}
 }
 async function legacyImport(){
-  if(!confirm('Executar importação legacy agora?'))return;
-  wait('A importar…');
-  try{const r=await adminFetch('/admin/legacy/import-file','POST',{force:true});wait('OK: '+JSON.stringify(r));}
+  const dryRun=confirm('Fazer primeiro um ENSAIO (não grava nada)?\n\nOK = ensaio · Cancelar = importar a sério');
+  if(!dryRun&&!confirm('Importar a sério e gravar na base de dados?'))return;
+  wait(dryRun?'A ensaiar…':'A importar…');
+  try{const r=await adminFetch('/admin/legacy/import-file','POST',{dryRun});wait('OK: '+JSON.stringify(r));}
   catch(e){wait('Falha: '+e.message);}
 }
 async function syncStatus(){
@@ -304,12 +307,13 @@ async function activateSubscription(){
   const phone=$('activatePhone').value.trim();
   const days=Number($('activateDays').value||30);
   if(!phone){wait('Introduz o número.');return;}
+  if(!Number.isInteger(days)||days<1||days>365){wait('Dias entre 1 e 365 (número inteiro).');return;}
   if(!confirm('Activar '+phone+' por '+days+' dias?'))return;
   wait('A activar…');
   try{const r=await adminFetch('/admin/subscriptions/activate','POST',{phone,days});wait('OK: '+JSON.stringify(r));}
   catch(e){wait('Falha: '+e.message);}
 }
-function adminLogout(){sessionStorage.removeItem('itachi_admin_key');location.href='/';}
+function adminLogout(){clearAdminKey();location.href='/';}
 
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+b.dataset.panel));

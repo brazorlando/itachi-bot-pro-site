@@ -376,11 +376,11 @@ tbody tr:hover{background:#151922}
     </div>
     <div class="field" id="pinField">
       <label>PIN da conta</label>
-      <input id="authPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="16" required>
+      <input id="authPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="4" pattern="\d{4}" required>
     </div>
     <div class="field" id="confirmField" hidden>
       <label>Confirmar PIN</label>
-      <input id="authConfirm" type="password" inputmode="numeric" maxlength="16">
+      <input id="authConfirm" type="password" inputmode="numeric" maxlength="4">
     </div>
     <div class="field" id="adminKeyField" hidden>
       <label>Chave administrativa</label>
@@ -414,6 +414,7 @@ tbody tr:hover{background:#151922}
   <nav class="sb-nav">
     <button data-page="dashboard" class="active"><span class="ico">◈</span> Dashboard</button>
     <button data-page="orders"><span class="ico">▤</span> Pedidos</button>
+    <button data-page="unknown"><span class="ico">⚠</span> Verificação</button>
     <button data-page="devices"><span class="ico">▣</span> Aparelhos</button>
     <button data-page="products"><span class="ico">▦</span> Produtos</button>
     <button data-page="groups"><span class="ico">◎</span> Grupos</button>
@@ -511,6 +512,30 @@ tbody tr:hover{background:#151922}
     <button class="btn" onclick="exportOrdersCsv()">Exportar CSV</button>
   </div>
   <div class="card"><div id="ordersArea" class="empty-data">A consultar pedidos…</div></div>
+</section>
+
+<section class="page" id="page-unknown">
+  <div class="welcome">
+    <div><div class="eyebrow">Resultado incerto</div><h1>Pedidos em verificação</h1><p>Pedidos em que a APK não conseguiu confirmar se os megas saíram. Nunca são repetidos automaticamente: confirma na operadora e decide.</p></div>
+    <button class="btn" onclick="loadUnknown()">↻ Actualizar</button>
+  </div>
+  <div class="portal-note">Antes de decidir, confirma no extracto/SMS da operadora se os megas foram enviados ao destino. <b>Não enviado</b> devolve o valor ao cliente; <b>Enviado</b> fecha o pedido como concluído. A decisão fica registada e não pode ser desfeita.</div>
+  <div class="card"><div id="unknownArea" class="empty-data">A consultar…</div></div>
+  <div id="resolvePanel" class="card" style="display:none;margin-top:16px">
+    <div class="card-title">Resolver pedido</div>
+    <div id="resolveInfo" class="portal-hint"></div>
+    <div id="resolveAudit" class="portal-output"></div>
+    <div class="portal-form">
+      <label class="portal-field">Decisão<select id="resolveDecision"><option value="">— escolhe —</option><option value="completed">Enviado (cliente recebeu os megas)</option><option value="failed">Não enviado (devolver valor ao cliente)</option></select></label>
+      <label class="portal-field">Referência da operadora (opcional)<input id="resolveRef" maxlength="200" autocomplete="off" placeholder="Ex.: ID da transacção"></label>
+    </div>
+    <label class="portal-field">Evidência (mín. 12 caracteres se não houver referência)<input id="resolveEvidence" maxlength="1000" autocomplete="off" placeholder="Ex.: Vi no extracto M-Pesa que saíram 1024 MB para 84xxxxxxx"></label>
+    <div class="portal-actions">
+      <button class="btn primary" id="resolveSubmit" onclick="submitResolve()">Guardar decisão</button>
+      <button class="btn ghost" onclick="closeResolve()">Cancelar</button>
+    </div>
+    <div id="resolveMsg" class="portal-output"></div>
+  </div>
 </section>
 
 <section class="page" id="page-devices">
@@ -757,6 +782,7 @@ async function api(path,method='GET',data){
   if(data!==undefined)headers['Content-Type']='application/json';
   const r=await fetch(API+path,{method,headers,body:data!==undefined?JSON.stringify(data):undefined,cache:'no-store'});
   const t=await r.text();
+  if(r.status===401&&token){logout();throw Error('Sessão expirada. Inicia sessão novamente.');}
   let j;try{j=JSON.parse(t);}catch{throw Error('Resposta inválida (HTTP '+r.status+').');}
   if(!r.ok||j?.ok===false)throw Error(j?.message||j?.erro||j?.error||j?.estado||'Pedido recusado. HTTP '+r.status);
   return j;
@@ -765,9 +791,9 @@ async function api(path,method='GET',data){
 async function testConnection(){
   const box=$('connectionReport');
   box.style.color='var(--muted)';
-  box.textContent='A verificar /backend/api/v4/dashboard…';
+  box.textContent='A verificar '+API+'/api/v4/dashboard…';
   try{
-    const r=await fetch('/backend/api/v4/dashboard',{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}});
+    const r=await fetch(API+'/api/v4/dashboard',{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}});
     const ct=r.headers.get('content-type')||'';
     const raw=await r.text();let parsed=null;try{parsed=JSON.parse(raw);}catch{}
     if(ct.includes('text/html')||(!parsed&&raw.trim().startsWith('<'))){
@@ -807,9 +833,13 @@ function setAuthMode(mode){
   $('authError').style.color='var(--rose)';
 }
 
+// O servidor regista cada login como um aparelho (limite de 5 por conta).
+// Guardar o ID em localStorage faz o mesmo browser reutilizar sempre o mesmo aparelho,
+// em vez de gastar um lugar novo em cada separador/sessão.
 function browserDeviceId(){
-  let id='';try{id=sessionStorage.getItem('itachi_browser_id')||'';}catch{}
-  if(!id){id='web_'+Math.random().toString(36).slice(2)+Date.now().toString(36);try{sessionStorage.setItem('itachi_browser_id',id);}catch{}}
+  let id='';try{id=localStorage.getItem('itachi_browser_id')||sessionStorage.getItem('itachi_browser_id')||'';}catch{}
+  if(!id){id='web_'+Math.random().toString(36).slice(2)+Date.now().toString(36);}
+  try{localStorage.setItem('itachi_browser_id',id);}catch{}
   return id.slice(0,128);
 }
 
@@ -841,7 +871,7 @@ $('authForm').addEventListener('submit',async ev=>{
   const phone=phoneNormalize($('authPhone').value);
   const pin=$('authPin').value;
   if(!/^(84|85|86|87|82|83)\d{7}$/.test(phone)){$('authError').textContent='Número moçambicano inválido.';return;}
-  if(pin.length<4){$('authError').textContent='Introduz o PIN.';return;}
+  if(!/^\d{4}$/.test(pin)){$('authError').textContent='O PIN tem exactamente 4 dígitos.';return;}
   if(authMode==='register'&&pin!==$('authConfirm').value){$('authError').textContent='Os PINs não coincidem.';return;}
 
   const b=$('authSubmit');
@@ -868,7 +898,8 @@ $('authForm').addEventListener('submit',async ev=>{
 });
 
 function logout(){
-  token='';dashboard=null;
+  token='';dashboard=null;ordersCache=[];
+  hidePairingCard();closeResolve();
   document.body.classList.remove('logged');
   $('authPin').value='';$('authError').textContent='';
   navigate('dashboard');
@@ -884,10 +915,11 @@ function toggleSidebar(force){
 }
 function navigate(page){
   const el=$('page-'+page);if(!el)return;
+  if(page!=='whatsapp')stopPairingPoll();
   currentPage=page;
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===el));
   document.querySelectorAll('.sb-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança'})[page]||page;
+  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança'})[page]||page;
   toggleSidebar(false);
   window.scrollTo(0,0);
   refreshCurrent();
@@ -896,14 +928,14 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},plans:loadPlans,payments:loadPayments,reports:loadReports,settings:loadAccount})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},plans:loadPlans,payments:loadPayments,reports:loadReports,settings:loadAccount})[currentPage]?.();
 }
 
 function kpi(title,value,detail,color='blue'){
   return '<div class="kpi '+color+'"><div class="kpi-top">'+safe(title)+'<span class="kpi-icon">◈</span></div><div class="kpi-value">'+safe(value)+'</div><div class="kpi-foot">'+safe(detail)+'</div></div>';
 }
 const count=(o,k)=>o&&Object.prototype.hasOwnProperty.call(o,k)&&Number.isFinite(Number(o[k]))?Number(o[k]):null;
-const statuses={queued:'Em fila',assigned:'Atribuídos',completed:'Concluídos',failed:'Com falha',unknown:'Em verificação',pending:'Pendentes',executing:'Em execução',reserved:'Reservados'};
+const statuses={cancelled:'Cancelados',queued:'Em fila',assigned:'Atribuídos',completed:'Concluídos',failed:'Com falha',unknown:'Em verificação',pending:'Pendentes',executing:'Em execução',reserved:'Reservados'};
 const stateLabel=s=>statuses[s]||'Outro estado';
 function summaryRow(icon,title,detail){
   return '<div class="activity-item"><div class="activity-icon">'+safe(icon)+'</div><div><b>'+safe(title)+'</b><small>'+safe(detail)+'</small></div></div>';
@@ -938,7 +970,7 @@ async function loadDashboard(){
       summaryRow('◉','WhatsApp',text(wa.status||wa.state||'Não comunicado'))+
       summaryRow('◇','Assinatura',expiry?'Até '+dateFmt(expiry):'—');
   }catch(e){
-    fail('dashboardKpis',errorMessage(e));
+    fail('dashboardKpis',/assinatura/i.test(errorMessage(e))?'Assinatura expirada ou pendente. Vai a Planos → Pagamentos para renovar.':errorMessage(e));
     $('orderSummary').innerHTML='';
     $('operationSummary').innerHTML='';
   }
@@ -956,7 +988,7 @@ async function loadOrders(){
 function renderOrdersTable(){
   const area=$('ordersArea');
   const f=$('orderStatusFilter')?.value||'all',q=($('orderSearchText')?.value||'').trim().toLowerCase();
-  const list=ordersCache.filter(o=>(f==='all'||o.status===f)&&[o.id,o.destination,o.numero,o.pedidoId].join(' ').toLowerCase().includes(q));
+  const list=ordersCache.filter(o=>(f==='all'||(o.status||o.estado)===f)&&[o.id,o.destination,o.numero,o.pedidoId].join(' ').toLowerCase().includes(q));
   if(!list.length){area.className='empty-data';area.textContent='Nenhum pedido corresponde.';return;}
   area.className='table-wrap';
   area.innerHTML='<table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Estado</th><th>Data</th></tr></thead><tbody>'
@@ -966,10 +998,10 @@ function renderOrdersTable(){
 async function removeOrders(){
   const mb = Number($('removePedMB').value);
   if(!mb || mb < 100) return toast('Introduz um tamanho válido em MB (ex: 1024).');
-  if(!confirm('Remover todos os pedidos pendentes de ' + mb + ' MB?')) return;
+  if(!confirm('Cancelar todos os pedidos em fila de ' + mb + ' MB? O valor é devolvido às carteiras dos clientes.')) return;
   try{
     const r = await api('/orders/remove', 'POST', { quantityMB: mb });
-    toast(`✅ ${r.removed} pedido(s) removido(s).`);
+    toast(`✅ ${r.removed??r.removidos??0} pedido(s) removido(s).`);
     await loadOrders();
   }catch(e){ toast(errorMessage(e)); }
 }
@@ -977,11 +1009,62 @@ function exportOrdersCsv(){
   if(!ordersCache.length){toast('Sem pedidos para exportar.');return;}
   const cols=['Referência','Destino','Qtd MB','Estado','Data'];
   const rows=ordersCache.map(o=>[o.id||o.pedidoId||'',o.destination||o.numero||'',o.quantity_mb??o.quantityMB??o.quantidadeMB??'',stateLabel(o.status||o.estado),o.created_at||o.createdAt||'']);
-  const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+  // Prefixo ' evita injecção de fórmulas no Excel (=, +, -, @)
+  const q=x=>{let s=String(x??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
   const csv='\ufeff'+[cols,...rows].map(r=>r.map(q).join(';')).join('\r\n');
   const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=u;a.download='itachi-pedidos.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+
+/* ===== Pedidos em verificação (GET /orders/unknown, GET /orders/:id/audit, POST /orders/:id/resolve) ===== */
+let resolvingId='';
+async function loadUnknown(){
+  busy('unknownArea');
+  try{
+    const j=await api('/orders/unknown');
+    const list=Array.isArray(j.orders)?j.orders:[];
+    if(!list.length){busy('unknownArea','Nenhum pedido em verificação. Tudo em ordem.');closeResolve();return;}
+    $('unknownArea').className='table-wrap';
+    $('unknownArea').innerHTML='<table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Actualizado</th><th></th></tr></thead><tbody>'
+      +list.map(o=>'<tr><td class="mono">'+safe(String(o.id||'').slice(0,18))+'</td><td>'+safe(o.destination||'—')+'</td><td class="mono">'+safe(o.quantity_mb??'—')+' MB</td><td>'+safe(o.updated_at?dateFmt(o.updated_at):'—')+'</td><td><button class="btn small unknown-open" data-order-id="'+safe(o.id)+'" data-info="'+safe((o.destination||'—')+' · '+(o.quantity_mb??'—')+' MB')+'">Resolver</button></td></tr>').join('')
+      +'</tbody></table>';
+  }catch(e){$('unknownArea').className='empty-data';$('unknownArea').textContent=errorMessage(e);}
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('.unknown-open');if(!btn)return;
+  openResolve(btn.dataset.orderId,btn.dataset.info);
+});
+async function openResolve(id,info){
+  resolvingId=id;
+  $('resolvePanel').style.display='block';
+  $('resolveInfo').textContent='Pedido '+id.slice(0,18)+' · '+info;
+  $('resolveDecision').value='';$('resolveRef').value='';$('resolveEvidence').value='';$('resolveMsg').textContent='';
+  $('resolveAudit').textContent='A consultar histórico…';
+  $('resolvePanel').scrollIntoView({behavior:'smooth',block:'center'});
+  try{
+    const j=await api('/orders/'+encodeURIComponent(id)+'/audit');
+    const a=Array.isArray(j.audit)?j.audit:[];
+    $('resolveAudit').innerHTML=a.length?a.map(x=>summaryRow('▤',(x.event||'evento')+(x.previous_status||x.next_status?' ('+(x.previous_status||'—')+' → '+(x.next_status||'—')+')':''),(x.created_at?dateFmt(x.created_at):'')+(x.detail?' · '+String(x.detail).slice(0,160):''))).join(''):'Sem histórico.';
+  }catch(err){$('resolveAudit').textContent=errorMessage(err);}
+}
+function closeResolve(){resolvingId='';$('resolvePanel').style.display='none';}
+async function submitResolve(){
+  const decision=$('resolveDecision').value,ref=$('resolveRef').value.trim(),ev=$('resolveEvidence').value.trim();
+  const msg=$('resolveMsg');
+  if(!resolvingId)return;
+  if(!decision){msg.textContent='Escolhe a decisão.';return;}
+  if(ref.length<4&&ev.length<12){msg.textContent='Indica uma referência (mín. 4) ou uma evidência (mín. 12 caracteres).';return;}
+  const txt=decision==='completed'?'ENVIADO (cliente recebeu os megas)':'NÃO ENVIADO (o valor é devolvido ao cliente)';
+  if(!confirm('Marcar este pedido como '+txt+'? Não pode ser desfeito.'))return;
+  const b=$('resolveSubmit');b.disabled=true;msg.textContent='A guardar…';
+  try{
+    const body={decision};if(ref)body.referencia=ref;if(ev)body.evidence=ev;
+    const r=await api('/orders/'+encodeURIComponent(resolvingId)+'/resolve','POST',body);
+    toast(r.mensagem||'Decisão guardada.');
+    closeResolve();await loadUnknown();
+  }catch(err){msg.textContent=errorMessage(err);}
+  finally{b.disabled=false;}
 }
 
 async function loadDevices(){
@@ -1009,28 +1092,30 @@ async function loadDevices(){
         +'<div><span>SIM 2</span><b>'+safe(sim2)+'</b></div>'
         +'</div>'
         +'<div class="device-actions">'
-        +'<button class="btn small ghost" onclick="changeDeviceMode(\''+safe(d.uuid||d.id)+'\', \'normal\')">Normal</button>'
-        +'<button class="btn small ghost" onclick="changeDeviceMode(\''+safe(d.uuid||d.id)+'\', \'special\')">Especial</button>'
-        +'<button class="btn small ghost" onclick="changeDeviceMode(\''+safe(d.uuid||d.id)+'\', \'sms\')">SMS</button>'
+        +['normal','special','sms'].map(m=>'<button class="btn small ghost device-mode-btn" data-device-id="'+safe(d.uuid||d.id||'')+'" data-mode="'+m+'">'+({normal:'Normal',special:'Especial',sms:'SMS'})[m]+'</button>').join('')
         +'</div>'
         +'</div>';
     }).join('');
   }catch(e){fail('devicesArea',errorMessage(e));}
 }
 
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('.device-mode-btn');if(!btn)return;
+  if(btn.dataset.deviceId)changeDeviceMode(btn.dataset.deviceId,btn.dataset.mode);
+});
 async function changeDeviceMode(id, mode){
   try {
-    await api('/devices/'+id+'/mode', 'PATCH', { mode });
+    await api('/devices/'+encodeURIComponent(id)+'/mode', 'PATCH', { mode });
     toast('Modo alterado para ' + mode.toUpperCase());
     await loadDevices();
   } catch(e) { toast(errorMessage(e)); }
 }
 
 async function resetDevices(){
-  if(!confirm('Limpar TODOS os pedidos pendentes e forçar os aparelhos a ficarem ONLINE?')) return;
+  if(!confirm('Reactivar todos os aparelhos desta conta? Nenhum pedido é apagado.')) return;
   try{
-    await api('/devices/reset', 'POST', {});
-    toast('Sistema reiniciado com sucesso.');
+    const r=await api('/devices/reset', 'POST', {});
+    toast('Aparelhos reactivados: '+(r.devices??0)+'. Nenhum pedido foi apagado.');
     await loadDevices();
   }catch(e){ toast(errorMessage(e)); }
 }
@@ -1281,11 +1366,27 @@ async function creditWallet(){
   }catch(e){el.textContent=errorMessage(e);}
 }
 
+async function loadSubscription(){
+  busy('subscriptionArea');
+  try{
+    const s=await api('/subscription'); // Servidor V5: {active, expiresAt}
+    const exp=s.expiresAt||null;
+    const days=exp?Math.ceil((Date.parse(exp)-Date.now())/86400000):null;
+    $('subscriptionArea').innerHTML=
+      summaryRow('◇','Estado',s.active?'Activa':'Inactiva')+
+      summaryRow('◷','Validade',exp?dateFmt(exp):'Sem assinatura')+
+      (s.active&&days!=null?summaryRow('▤','Dias restantes',String(Math.max(days,0))):'')+
+      (s.active?'':'<div class="portal-actions"><button class="btn primary" onclick="navigate(\'payments\')">Renovar assinatura</button></div>');
+    $('sideSub').textContent=s.active?'Activa':'Inactiva';
+    $('sideExpiry').textContent=exp?'Até '+dateFmt(exp):'—';
+  }catch(e){fail('subscriptionArea',errorMessage(e));}
+}
+
 async function loadPlans(){
   busy('plansArea');
   try{
     const j=await api('/app/subscription/plans');
-    serverPlans=Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[];
+    serverPlans=(Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[]).filter(p=>p.available!==false&&p.priceCents!=null);
     if(!serverPlans.length){$('plansArea').innerHTML='<div class="empty-data">Sem planos activos no servidor.</div>';return;}
     $('plansArea').innerHTML=serverPlans.map((p,idx)=>{
       const priceCents=p.priceCents!=null?Number(p.priceCents):p.precoCents!=null?Number(p.precoCents):p.price!=null?Math.round(Number(p.price)*100):p.preco!=null?Math.round(Number(p.preco)*100):0;
@@ -1310,18 +1411,22 @@ async function loadPayments(){
     const j=await api('/app/subscription/plans');
     const list=Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[];
     const p=list[0]||{};
+    if(p.available===false||p.priceCents==null){$('checkoutPlanArea').innerHTML='<div class="portal-hint">O plano ainda não está configurado no servidor (preço em falta).</div>';window.checkoutPlan=null;}
+    else{
     const priceCents=p.priceCents!=null?Number(p.priceCents):p.precoCents!=null?Number(p.precoCents):p.price!=null?Math.round(Number(p.price)*100):p.preco!=null?Math.round(Number(p.preco)*100):0;
     const days=Number(p.days??p.dias??0);
     const name=p.name||p.nome||(days?days+' dias':'Plano');
     $('checkoutPlanArea').innerHTML='<div class="portal-metric">'+safe(money(priceCents))+'</div><div class="portal-hint">'+safe(name)+' · '+(days||'—')+' dias</div>';
     window.checkoutPlan=p;
+    }
   }catch(e){$('checkoutPlanArea').textContent=errorMessage(e);}
   try{
     const h=await api('/app/subscription/history');
     const list=Array.isArray(h.payments)?h.payments:Array.isArray(h.history)?h.history:Array.isArray(h.pagamentos)?h.pagamentos:Array.isArray(h)?h:[];
     if(!list.length){$('paymentHistory').innerHTML='<div class="empty-data">Sem pagamentos.</div>';return;}
-    $('paymentHistory').innerHTML='<div class="table-wrap"><table><thead><tr><th>Data</th><th>Método</th><th>Referência</th><th>Estado</th><th>Valor</th></tr></thead><tbody>'
-      +list.map(p=>'<tr><td>'+safe(p.createdAt?dateFmt(p.createdAt):p.created_at?dateFmt(p.created_at):p.data?dateFmt(p.data):'—')+'</td><td>'+safe(p.provider||p.provedor||p.metodo||'—')+'</td><td class="mono">'+safe(p.reference||p.referencia||p.ref||'—')+'</td><td>'+safe(p.status||p.estado||'—')+'</td><td class="mono">'+safe(p.amountCents!=null?money(p.amountCents):p.valorCents!=null?money(p.valorCents):p.amount!=null?money(Math.round(p.amount*100)):'—')+'</td></tr>').join('')
+    // Servidor V5: {provider, reference, days, expiresAt, paidAt}
+    $('paymentHistory').innerHTML='<div class="table-wrap"><table><thead><tr><th>Pago em</th><th>Método</th><th>Referência</th><th>Dias</th><th>Válido até</th></tr></thead><tbody>'
+      +list.map(p=>{const paid=p.paidAt||p.createdAt||p.created_at;return '<tr><td>'+safe(paid?dateFmt(paid):'—')+'</td><td>'+safe(({mpesa:'M-Pesa',emola:'e-Mola'})[p.provider]||p.provider||'—')+'</td><td class="mono">'+safe(p.reference||'—')+'</td><td class="mono">'+safe(p.days??'—')+'</td><td>'+safe(p.expiresAt?dateFmt(p.expiresAt):'—')+'</td></tr>';}).join('')
       +'</tbody></table></div>';
   }catch(e){$('paymentHistory').textContent=errorMessage(e);}
 }
@@ -1332,10 +1437,13 @@ async function createCheckout(){
   try{
     const provider=$('checkoutProvider').value;
     const j=await api('/app/subscription/checkout','POST',{provider});
-    const ref=j.reference||j.referencia||j.checkoutId||j.providerReference||'';
-    const instr=j.instructions||j.instrucoes||j.paymentInstructions||j.instrucoesPagamento||null;
-    const amountCents=j.amountCents??j.valorCents??null;
-    el.innerHTML=summaryRow('▤','Referência',ref||'—')+(amountCents!=null?summaryRow('₥','Valor',money(amountCents)):'')+(instr?summaryRow('◇','Instruções',String(instr)):'')+'<div class="portal-hint">Efectua o pagamento e usa "Consultar confirmação" com a referência.</div>';
+    // Servidor V5: {status:'awaiting_payment', provider, receiver, plan:{days,priceCents}}
+    const amountCents=j.plan?.priceCents??null,days=j.plan?.days??null;
+    el.innerHTML=summaryRow('▣','Enviar para',(provider==='mpesa'?'M-Pesa ':'e-Mola ')+(j.receiver||'—'))
+      +(amountCents!=null?summaryRow('₥','Valor',money(amountCents)):'')
+      +(days?summaryRow('◷','Duração',days+' dias'):'')
+      +'<div class="portal-hint">Envia o valor exacto para o número acima. Depois copia a referência da SMS de confirmação e usa "Consultar confirmação" ao lado.</div>';
+    $('verifyProvider').value=provider;
   }catch(e){el.textContent=errorMessage(e);}
 }
 async function verifyPayment(){
@@ -1343,11 +1451,18 @@ async function verifyPayment(){
   try{
     const provider=$('verifyProvider').value,reference=$('verifyRef').value.trim();
     if(reference.length<4)throw new Error('Referência inválida.');
+    // Servidor V5: status = not_found | pending | verified | consumed.
+    // "verified" só confirma o pagamento; a activação exige POST /subscription/redeem.
     const j=await api('/app/subscription/payment-status?provider='+encodeURIComponent(provider)+'&reference='+encodeURIComponent(reference));
-    const status=j.status||j.estado||j.state||'—';
-    const active=j.active===true||j.ativo===true||status==='active'||status==='confirmed'||status==='paid'||status==='pago';
-    el.innerHTML=summaryRow('◈','Estado',String(status))+(j.expiresAt?summaryRow('◷','Nova validade',dateFmt(j.expiresAt)):'')+(j.message||j.mensagem?summaryRow('▦','Detalhe',String(j.message||j.mensagem)):'');
-    if(active){await loadSubscription();await loadDashboard();toast('Assinatura activada.');}
+    const label={not_found:'Não encontrado (ainda não chegou ou referência errada)',pending:'Recebido, a aguardar confirmação',verified:'Confirmado',consumed:'Já utilizado'}[j.status]||String(j.status||'—');
+    el.innerHTML=summaryRow('◈','Estado',label)+(j.amountCents!=null?summaryRow('₥','Valor',money(j.amountCents)):'');
+    if(j.status==='verified'){
+      if(!confirm('Pagamento confirmado. Activar a assinatura agora?'))return;
+      const r=await api('/subscription/redeem','POST',{provider,reference});
+      el.innerHTML+=summaryRow('◷','Assinatura válida até',r.expiresAt?dateFmt(r.expiresAt):'—');
+      toast('Assinatura activada.');
+      await loadDashboard();
+    }
   }catch(e){el.textContent=errorMessage(e);}
 }
 
@@ -1371,12 +1486,14 @@ async function loadReports(){
 async function loadAccount(){
   const area=$('accountArea');area.textContent='A consultar…';
   try{
-    const me=await api('/me');const acc=await api('/app/account');
-    const sub=me.subscription||acc.subscription||{};
+    // Servidor V5: {phone, verified, createdAt, subscription:{active,expiresAt}, devices:{total,active}}
+    const acc=await api('/app/account');
+    const sub=acc.subscription||{};
     const active=sub.active===true;
-    const expiry=sub.expiresAt||sub.expires_at||acc.expiresAt||null;
-    const phone=acc.phone||acc.numero||me.phone||'—';
-    const devices=acc.devicesCount??acc.devices??acc.dispositivos??'—';
+    const expiry=sub.expiresAt||null;
+    const phone=acc.phone||'—';
+    const dv=acc.devices&&typeof acc.devices==='object'?acc.devices:{};
+    const devices=dv.total!=null?(dv.active??0)+' activos de '+dv.total:'—';
     const name=acc.name||acc.nome||'Comerciante';
     area.innerHTML=summaryRow('◈','Número',String(phone))+summaryRow('◇','Assinatura',active?'Activa':'Inactiva')+summaryRow('◷','Validade',expiry?dateFmt(expiry):'—')+summaryRow('▣','Aparelhos',String(devices));
     $('sideSub').textContent=active?'Activa':'Inactiva';
@@ -1386,15 +1503,17 @@ async function loadAccount(){
 }
 async function changePin(){
   const el=$('pinResult');const oldPin=$('oldPin').value,newPin=$('newPin').value,c2=$('confirmNewPin').value;
-  if(oldPin.length<4){el.textContent='Introduz o PIN actual.';return;}
-  if(newPin.length<4){el.textContent='Novo PIN com ≥ 4 dígitos.';return;}
+  if(!/^\d{4,12}$/.test(oldPin)){el.textContent='Introduz o PIN actual.';return;}
+  if(!/^\d{4}$/.test(newPin)||/^(\d)\1+$/.test(newPin)){el.textContent='O novo PIN tem exactamente 4 dígitos e não pode ser trivial (ex.: 1111).';return;}
   if(newPin!==c2){el.textContent='Confirmação não coincide.';return;}
   if(!confirm('Confirmar alteração de PIN?'))return;
   el.textContent='A guardar…';
   try{
     await api('/app/security/change-pin','POST',{oldPin,newPin});
-    el.textContent='PIN alterado.';
     $('oldPin').value='';$('newPin').value='';$('confirmNewPin').value='';
+    // O servidor termina todas as sessões depois de mudar o PIN (incluindo a APK).
+    alert('PIN alterado. Por segurança todas as sessões foram terminadas: entra de novo aqui e na APK.');
+    logout();
   }catch(e){el.textContent=errorMessage(e);}
 }
 
