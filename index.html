@@ -90,6 +90,11 @@ body:not(.logged) .app{display:none}
 .auth-tabs button[data-mode="register"].current{color:var(--mint)}
 .auth-tabs button[data-mode="admin"].current{color:var(--gold)}
 
+.auth-switch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:12.5px}
+.auth-switch a{color:var(--gold);font-weight:700;text-decoration:none}
+.auth-switch a:hover{text-decoration:underline}
+.auth-switch .admin-link{font-size:11px;font-weight:600;color:var(--muted)}
+.auth-switch [hidden]{display:none}
 .field{display:grid;gap:7px;margin-bottom:14px}
 .field label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .field small{font-size:11px;color:var(--muted);line-height:1.4;margin-top:2px}
@@ -359,17 +364,7 @@ tbody tr:hover{background:#151922}
   <div id="loginHeading" class="login-h1">Bem-vindo de volta</div>
   <div id="loginSub" class="login-sub">Entra na tua conta para gerir o negócio.</div>
 
-  <div class="auth-tabs">
-    <button class="current" id="loginTab" data-mode="login" onclick="setAuthMode('login')">Entrar</button>
-    <button id="registerTab" data-mode="register" onclick="setAuthMode('register')">Criar conta</button>
-    <button id="adminTab" data-mode="admin" onclick="setAuthMode('admin')">Admin</button>
-  </div>
-
   <form id="authForm">
-    <div class="field" id="nameField" hidden>
-      <label>Nome completo</label>
-      <input id="authName" autocomplete="name" maxlength="80">
-    </div>
     <div class="field" id="phoneField">
       <label>Número moçambicano</label>
       <input id="authPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="84 123 4567" required>
@@ -388,8 +383,15 @@ tbody tr:hover{background:#151922}
       <small>Apenas para o proprietário. É o valor de ITACHI_ADMIN_IMPORT_KEY no servidor (mín. 32 caracteres).</small>
     </div>
     <div class="auth-error" id="authError" role="alert"></div>
-    <button class="btn primary" id="authSubmit" type="submit" style="width:100%">Entrar no painel</button>
+    <button class="btn primary" id="authSubmit" type="submit" style="width:100%">Entrar</button>
   </form>
+
+  <div class="auth-switch" id="authSwitch">
+    <span id="switchLogin"><span class="muted">Ainda não tens conta?</span> <a href="#" onclick="setAuthMode('register');return false">Criar conta</a></span>
+    <span id="switchRegister" hidden><span class="muted">Já tens conta?</span> <a href="#" onclick="setAuthMode('login');return false">Entrar</a></span>
+    <span id="switchAdmin" hidden><a href="#" onclick="setAuthMode('login');return false">← Voltar ao login</a></span>
+    <a class="admin-link" id="adminLink" href="#" onclick="setAuthMode('admin');return false">Acesso do proprietário</a>
+  </div>
 
   <div class="auth-foot">
     <button type="button" class="btn ghost" onclick="testConnection()">◉ Verificar ligação ao servidor</button>
@@ -473,6 +475,7 @@ tbody tr:hover{background:#151922}
     <button class="btn primary" onclick="refreshCurrent()">↻ Actualizar</button>
   </div>
   <div class="stat-note">O saldo financeiro das carteiras dos clientes <b>não</b> é o saldo de megas dos cartões SIM.</div>
+  <div id="dashAlerts"></div>
   <div class="kpis" id="dashboardKpis"></div>
   <div class="two-col">
     <div class="card">
@@ -503,6 +506,7 @@ tbody tr:hover{background:#151922}
       <option value="completed">Concluídos</option>
       <option value="failed">Falhas</option>
       <option value="unknown">Em verificação</option>
+      <option value="cancelled">Cancelados</option>
     </select></label>
     <label class="portal-field">Pesquisar<input id="orderSearchText" placeholder="Referência ou número" oninput="renderOrdersTable()"></label>
     <label class="portal-field">Remover Pendentes (MB)<input id="removePedMB" type="number" placeholder="Ex: 1024" min="100"></label>
@@ -808,22 +812,26 @@ function setAuthMode(mode){
   authMode=mode;
   const isLogin=mode==='login', isReg=mode==='register', isAdmin=mode==='admin';
 
-  $('nameField').hidden=!isReg;
   $('phoneField').hidden=isAdmin;
   $('pinField').hidden=isAdmin;
   $('confirmField').hidden=!isReg;
   $('adminKeyField').hidden=!isAdmin;
-
-  document.querySelectorAll('.auth-tabs button').forEach(b=>b.classList.toggle('current',b.dataset.mode===mode));
+  $('switchLogin').hidden=!isLogin;
+  $('switchRegister').hidden=!isReg;
+  $('switchAdmin').hidden=!isAdmin;
+  $('adminLink').hidden=isAdmin;
 
   $('authPhone').required=!isAdmin;
   $('authPin').required=!isAdmin;
+  $('authConfirm').required=isReg;
   $('adminKey').required=isAdmin;
+  $('authPin').autocomplete=isReg?'new-password':'current-password';
+  $('authConfirm').value='';
 
-  $('loginHeading').textContent=isLogin?'Bem-vindo de volta':isReg?'Criar conta':'Acesso restrito';
-  $('loginSub').textContent=isLogin?'Entra na tua conta para gerir o negócio.':isReg?'Regista-te em segundos. Só precisas de número e PIN.':'Apenas o proprietário pode aceder a esta área.';
+  $('loginHeading').textContent=isLogin?'Bem-vindo de volta':isReg?'Criar conta':'Acesso do proprietário';
+  $('loginSub').textContent=isLogin?'Entra com o teu número e PIN.':isReg?'Escolhe um PIN de 4 dígitos (não uses 1111, 1234…).':'Apenas o proprietário pode aceder a esta área.';
 
-  $('authSubmit').textContent=isLogin?'Entrar no painel':isReg?'Criar conta':'Entrar como administrador';
+  $('authSubmit').textContent=isLogin?'Entrar':isReg?'Criar conta':'Entrar como administrador';
   $('authError').textContent='';
   $('authError').style.color='var(--rose)';
 }
@@ -873,7 +881,6 @@ $('authForm').addEventListener('submit',async ev=>{
   b.disabled=true;b.textContent='A contactar o servidor…';
   try{
     const payload={numero:phone,pin,dispositivo:browserDeviceId(),aparelho:'Portal Web ITACHI'};
-    if(authMode==='register')payload.nome=$('authName').value.trim();
     const j=await api('/api/v4/auth/'+(authMode==='login'?'login':'register'),'POST',payload);
     if(!j.token){
       if(authMode==='register'){setAuthMode('login');$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.';return;}
@@ -889,7 +896,7 @@ $('authForm').addEventListener('submit',async ev=>{
     $('authError').textContent=errorMessage(e);
   }finally{
     b.disabled=false;
-    b.textContent=authMode==='login'?'Entrar no painel':authMode==='register'?'Criar conta':'Entrar como administrador';
+    b.textContent=authMode==='login'?'Entrar':authMode==='register'?'Criar conta':'Entrar como administrador';
   }
 });
 
@@ -928,12 +935,17 @@ function refreshCurrent(){
   ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},reports:loadReports,settings:loadAccount})[currentPage]?.();
 }
 
+const sub0Inactive=d=>d&&d.subscription&&d.subscription.active===false;
 function kpi(title,value,detail,color='blue'){
   return '<div class="kpi '+color+'"><div class="kpi-top">'+safe(title)+'<span class="kpi-icon">◈</span></div><div class="kpi-value">'+safe(value)+'</div><div class="kpi-foot">'+safe(detail)+'</div></div>';
 }
 const count=(o,k)=>o&&Object.prototype.hasOwnProperty.call(o,k)&&Number.isFinite(Number(o[k]))?Number(o[k]):null;
 const statuses={cancelled:'Cancelados',queued:'Em fila',assigned:'Atribuídos',completed:'Concluídos',failed:'Com falha',unknown:'Em verificação',pending:'Pendentes',executing:'Em execução',reserved:'Reservados'};
 const stateLabel=s=>statuses[s]||'Outro estado';
+const statusClass={completed:'ok',failed:'fail',cancelled:'fail',queued:'info',assigned:'wait',unknown:'wait',pending:'wait',executing:'wait',reserved:'wait'};
+const statusBadge=st=>'<span class="status '+(statusClass[st]||'info')+'">'+safe(stateLabel(st))+'</span>';
+const dateTimeFmt=raw=>{const t=Date.parse(raw);return Number.isNaN(t)?'—':new Intl.DateTimeFormat('pt-MZ',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));};
+const timeAgo=raw=>{const t=Date.parse(raw);if(Number.isNaN(t))return 'nunca';const m=Math.floor((Date.now()-t)/60000);return m<1?'agora mesmo':m<60?'há '+m+' min':m<1440?'há '+Math.floor(m/60)+' h':'há '+Math.floor(m/1440)+' dia(s)';};
 function summaryRow(icon,title,detail){
   return '<div class="activity-item"><div class="activity-icon">'+safe(icon)+'</div><div><b>'+safe(title)+'</b><small>'+safe(detail)+'</small></div></div>';
 }
@@ -954,6 +966,12 @@ async function loadDashboard(){
       kpi('Concluídos',num(count(orders,'completed')??0),'Finalizados','mint')+
       kpi('Falhas',num(count(orders,'failed')??0),'Requer atenção','rose')+
       kpi('Verificação',num(count(orders,'unknown')??0),'Não repetir','blue');
+    const al=[];
+    if(sub0Inactive(d))al.push('<div class="portal-note">A assinatura está inactiva. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'subscription\');return false">Renovar →</a></div>');
+    if(Number(orders.unknown)>0)al.push('<div class="portal-note">'+Number(orders.unknown)+' pedido(s) em verificação precisam da tua decisão. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'unknown\');return false">Resolver →</a></div>');
+    if(online===0&&devices>0)al.push('<div class="portal-note">Nenhum aparelho online. Os pedidos ficam em fila até a APK ligar.</div>');
+    if(String((d.whatsapp||{}).status||'')!=='connected')al.push('<div class="portal-note">WhatsApp desligado. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'whatsapp\');return false">Ligar →</a></div>');
+    $('dashAlerts').innerHTML=al.join('');
     $('orderSummary').innerHTML=Object.keys(orders).length
       ?Object.entries(orders).map(([k,v])=>summaryRow('▤',stateLabel(k),num(v)+' pedido(s)')).join('')
       :'<div class="empty-data">Ainda sem pedidos.</div>';
@@ -967,7 +985,7 @@ async function loadDashboard(){
       summaryRow('◉','WhatsApp',text(wa.status||wa.state||'Não comunicado'))+
       summaryRow('◇','Assinatura',expiry?'Até '+dateFmt(expiry):'—');
   }catch(e){
-    fail('dashboardKpis',/assinatura/i.test(errorMessage(e))?'Assinatura expirada ou pendente. Vai a Planos → Pagamentos para renovar.':errorMessage(e));
+    $('dashAlerts').innerHTML='';fail('dashboardKpis',/assinatura/i.test(errorMessage(e))?'Assinatura expirada ou pendente. Vai a Planos → Pagamentos para renovar.':errorMessage(e));
     $('orderSummary').innerHTML='';
     $('operationSummary').innerHTML='';
   }
@@ -987,10 +1005,13 @@ function renderOrdersTable(){
   const f=$('orderStatusFilter')?.value||'all',q=($('orderSearchText')?.value||'').trim().toLowerCase();
   const list=ordersCache.filter(o=>(f==='all'||(o.status||o.estado)===f)&&[o.id,o.destination,o.numero,o.pedidoId].join(' ').toLowerCase().includes(q));
   if(!list.length){area.className='empty-data';area.textContent='Nenhum pedido corresponde.';return;}
-  area.className='table-wrap';
-  area.innerHTML='<table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Estado</th><th>Data</th></tr></thead><tbody>'
-    +list.map(o=>'<tr><td class="mono">'+safe(String(o.id||o.pedidoId||'—').slice(0,18))+'</td><td>'+safe(o.destination||o.numero||'—')+'</td><td class="mono">'+safe(o.quantityMB??o.quantity_mb??o.quantidadeMB??'—')+' MB</td><td>'+safe(stateLabel(o.status||o.estado))+'</td><td>'+safe(o.createdAt?dateFmt(o.createdAt):o.created_at?dateFmt(o.created_at):'—')+'</td></tr>').join('')
-    +'</tbody></table>';
+  area.className='';
+  const unknownN=ordersCache.filter(o=>(o.status||o.estado)==='unknown').length;
+  area.innerHTML=(unknownN?'<div class="portal-note" style="margin:0 0 12px">'+unknownN+' pedido(s) em verificação precisam da tua decisão. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'unknown\');return false">Resolver agora →</a></div>':'')
+    +'<div class="portal-hint" style="margin:0 0 8px">'+list.length+' pedido(s) (os mais recentes, até 100).</div>'
+    +'<div class="table-wrap"><table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Estado</th><th>Data</th></tr></thead><tbody>'
+    +list.map(o=>'<tr><td class="mono">'+safe(String(o.id||o.pedidoId||'—').slice(0,18))+'</td><td>'+safe(o.destination||o.numero||'—')+'</td><td class="mono">'+safe(o.quantityMB??o.quantity_mb??o.quantidadeMB??'—')+' MB</td><td>'+statusBadge(o.status||o.estado)+'</td><td>'+safe(dateTimeFmt(o.createdAt||o.created_at))+'</td></tr>').join('')
+    +'</tbody></table></div>';
 }
 async function removeOrders(){
   const mb = Number($('removePedMB').value);
@@ -1072,25 +1093,28 @@ async function loadDevices(){
     if(!Array.isArray(list))throw Error('Formato inesperado.');
     if(!list.length){busy('devicesArea','Sem aparelhos associados.');return;}
     $('devicesArea').innerHTML=list.map(d=>{
-      const online=d.online===true,enabled=d.enabled??d.ativo;
-      const sim1 = d.sim1 != null ? num(d.sim1) + ' MB' : '—';
-      const sim2 = d.sim2 != null ? num(d.sim2) + ' MB' : '—';
-      const mode = d.mode || 'normal';
-      const modeLabel = {sms: 'SMS', normal: 'Normal', special: 'Especial'}[mode] || mode;
-      
+      const online=d.online===true,id=d.uuid||d.id||'';
+      const isWeb=/portal web|^web_/i.test((d.label||'')+' '+id);
+      const approved=d.approved!==0&&d.approved!==false,enabled=d.enabled!==0&&d.enabled!==false;
+      const sim=v=>v!=null?num(v)+' MB':'—';
+      const mode=d.mode||'normal';
+      const modes={normal:'Normal',special:'Especial',sms:'SMS'};
+      const state=!enabled?['fail','Desactivado']:!approved?['wait','Por aprovar']:online?['ok','Online']:['wait','Offline'];
       return '<div class="device">'
-        +'<div class="device-top"><div class="device-symbol">▣</div><span class="status '+(online?'ok':'wait')+'">'+(online?'Online':'Off')+'</span></div>'
+        +'<div class="device-top"><div class="device-symbol">'+(isWeb?'◫':'▣')+'</div><span class="status '+state[0]+'">'+state[1]+'</span></div>'
         +'<h3>'+safe(d.nome||d.label||'Android')+'</h3>'
-        +'<p>Executor da conta</p>'
+        +'<p>'+(isWeb?'Sessão do portal web (não executa pedidos)':'Executor da conta')+'</p>'
         +'<div class="device-meta">'
-        +'<div><span>ID</span><b>'+safe(String(d.uuid||d.id||'—').slice(0,16))+'</b></div>'
-        +'<div><span>Modo</span><span class="device-mode">'+safe(modeLabel)+'</span></div>'
-        +'<div><span>SIM 1</span><b>'+safe(sim1)+'</b></div>'
-        +'<div><span>SIM 2</span><b>'+safe(sim2)+'</b></div>'
+        +'<div><span>ID</span><b>'+safe(String(id||'—').slice(0,16))+'</b></div>'
+        +'<div><span>Visto</span><b>'+safe(d.heartbeat_at?timeAgo(d.heartbeat_at):'nunca')+'</b></div>'
+        +(isWeb?'':'<div><span>Modo</span><span class="device-mode">'+safe(modes[mode]||mode)+'</span></div>'
+          +'<div><span>SIM 1</span><b>'+safe(sim(d.sim1))+'</b></div>'
+          +'<div><span>SIM 2</span><b>'+safe(sim(d.sim2))+'</b></div>'
+          +'<div><span>Em execução</span><b>'+safe(d.assigned_count??0)+'</b></div>')
         +'</div>'
-        +'<div class="device-actions">'
-        +['normal','special','sms'].map(m=>'<button class="btn small ghost device-mode-btn" data-device-id="'+safe(d.uuid||d.id||'')+'" data-mode="'+m+'">'+({normal:'Normal',special:'Especial',sms:'SMS'})[m]+'</button>').join('')
-        +'</div>'
+        +(isWeb||!id?'':'<div class="device-actions">'
+          +Object.keys(modes).map(m=>'<button class="btn small '+(m===mode?'primary':'ghost')+' device-mode-btn" data-device-id="'+safe(id)+'" data-mode="'+m+'"'+(m===mode?' disabled':'')+'>'+modes[m]+'</button>').join('')
+          +'</div>')
         +'</div>';
     }).join('');
   }catch(e){fail('devicesArea',errorMessage(e));}
@@ -1139,11 +1163,11 @@ async function loadProducts(){
   busy('productsArea');
   try{
     const j=await api('/app/products');
-    const list=j.products||[];
+    const list=(j.products||[]).slice().sort((a,b)=>String(a.type||'').localeCompare(String(b.type||''))||(Number(a.quantityMB)||0)-(Number(b.quantityMB)||0));
     window.catalogCache=list;
     if(!Array.isArray(list))throw Error('Formato inesperado.');
     if(!list.length){busy('productsArea','Catálogo vazio.');return;}
-    $('productsArea').innerHTML=list.map((p,idx)=>'<div class="product"><div class="product-icon">▦</div><h3>'+safe(p.type||'Pacote')+' · '+safe(p.quantityMB==null?'—':num(p.quantityMB)+' MB')+'</h3><p>'+safe(p.groupJid||'—')+'</p><div class="price">'+safe(p.priceCents==null?'—':money(p.priceCents))+'</div><div class="device-meta"><div><span>Estado</span><b>'+(p.enabled?'Activo':'Inactivo')+'</b></div></div><button class="btn small product-edit" data-product-index="'+idx+'" style="margin-top:12px">Editar</button></div>').join('');
+    $('productsArea').innerHTML=list.map((p,idx)=>'<div class="product"><div class="product-icon">▦</div><h3>'+safe(p.type||'Pacote')+' · '+safe(p.quantityMB==null?'—':num(p.quantityMB)+' MB')+'</h3><p>'+safe(p.groupJid||'—')+'</p><div class="price">'+safe(p.priceCents==null?'—':money(p.priceCents))+'</div><div class="device-meta"><div><span>Estado</span><span class="status '+(p.enabled?'ok':'wait')+'">'+(p.enabled?'Activo':'Inactivo')+'</span></div></div><button class="btn small product-edit" data-product-index="'+idx+'" style="margin-top:12px">Editar</button></div>').join('');
   }catch(e){fail('productsArea',errorMessage(e));}
 }
 function editProduct(p){
@@ -1477,6 +1501,7 @@ async function loadReports(){
     const total=Object.values(orders).reduce((a,b)=>a+(Number(b)||0),0);
     $('reportsKpis').innerHTML=
       kpi('Pedidos',num(total),'Todos','blue')+
+      kpi('Taxa de sucesso',(Number(orders.completed)||0)+(Number(orders.failed)||0)>0?Math.round(100*(Number(orders.completed)||0)/((Number(orders.completed)||0)+(Number(orders.failed)||0)))+'%':'—','Concluídos ÷ (concluídos + falhas)','gold')+
       kpi('Concluídos',num(Number(orders.completed)||0),'Finalizados','mint')+
       kpi('Falhas',num(Number(orders.failed)||0),'Requer revisão','rose')+
       kpi('Verificação',num(Number(orders.unknown)||0),'Não repetir','amber');
