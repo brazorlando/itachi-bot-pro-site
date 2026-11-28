@@ -425,8 +425,6 @@ tbody tr:hover{background:#151922}
   <div class="sb-label">Comercial</div>
   <nav class="sb-nav">
     <button data-page="wallet"><span class="ico">₥</span> Carteiras</button>
-    <button data-page="plans"><span class="ico">◇</span> Planos</button>
-    <button data-page="payments"><span class="ico">▣</span> Pagamentos</button>
     <button data-page="reports"><span class="ico">▥</span> Relatórios</button>
     <button data-page="settings"><span class="ico">⚙</span> Conta e segurança</button>
   </nav>
@@ -635,10 +633,46 @@ tbody tr:hover{background:#151922}
   
 <section class="page" id="page-subscription">
   <div class="welcome">
-    <div><div class="eyebrow">Conta</div><h1>Assinatura</h1><p>Validade da licença comercial.</p></div>
+    <div><div class="eyebrow">Conta</div><h1>Assinatura</h1><p>Vê o estado da tua licença, o preço do plano, como pagar e envia o comprovativo para activar ou renovar.</p></div>
     <button class="btn" onclick="loadSubscription()">↻ Actualizar</button>
   </div>
+
   <div class="card" id="subscriptionArea"></div>
+
+  <div class="portal-split" style="margin-top:16px">
+    <div class="card">
+      <div class="card-title">1 · Plano e como pagar</div>
+      <div id="planArea" class="portal-output"></div>
+      <div class="portal-form">
+        <label class="portal-field">Pagar por<select id="payProvider" onchange="loadPayInfo()"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></label>
+      </div>
+      <div id="payInfoArea" class="portal-output"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2 · Enviar comprovativo</div>
+      <p class="portal-hint">Depois de pagares, cola aqui a SMS de confirmação (ou escreve só a referência). A assinatura é activada quando o servidor confirmar o pagamento para a tua conta.</p>
+      <div class="portal-form">
+        <label class="portal-field">Método usado<select id="verifyProvider"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></label>
+      </div>
+      <label class="portal-field">Cola a SMS de confirmação (opcional)
+        <textarea id="receiptText" rows="3" oninput="fillRefFromText()" placeholder="Ex.: Confirmado ABC1D2EF3G. Transferiste 500,00MT para …" style="background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;outline:0;width:100%;color:var(--text);font:inherit;resize:vertical"></textarea>
+      </label>
+      <label class="portal-field" style="margin-top:10px">Referência da transacção
+        <input id="verifyRef" autocomplete="off" maxlength="80" placeholder="Ex.: ABC1D2EF3G" style="text-transform:uppercase">
+      </label>
+      <div class="portal-actions">
+        <button class="btn primary" id="redeemBtn" onclick="redeemReceipt()">Activar assinatura</button>
+        <button class="btn" onclick="checkReceipt()">Só verificar</button>
+      </div>
+      <div id="paymentResult" class="portal-output"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">Histórico de pagamentos</div>
+    <div id="paymentHistory" class="portal-output">A consultar…</div>
+  </div>
 </section>
 
 <section class="page" id="page-wallet">
@@ -661,45 +695,6 @@ tbody tr:hover{background:#151922}
     </div>
     <button class="btn" onclick="creditWallet()">Verificar e creditar</button>
     <div id="creditArea" class="portal-output"></div>
-  </div>
-</section>
-
-<section class="page" id="page-plans">
-  <div class="welcome">
-    <div><div class="eyebrow">Subscrição</div><h1>Planos de assinatura</h1><p>Valores fornecidos pelo servidor.</p></div>
-    <button class="btn" onclick="loadPlans()">↻ Actualizar</button>
-  </div>
-  <div id="plansArea" class="plans-grid"></div>
-  <div class="portal-note">A activação depende de confirmação do pagamento. O site nunca activa uma assinatura por si.</div>
-</section>
-
-<section class="page" id="page-payments">
-  <div class="welcome">
-    <div><div class="eyebrow">Pagamentos da conta</div><h1>Renovar assinatura</h1><p>Comprar assinatura é diferente de carregar carteira do cliente.</p></div>
-  </div>
-  <div class="portal-split">
-    <div class="card">
-      <div class="card-title">Emitir pagamento</div>
-      <div id="checkoutPlanArea" class="portal-output"></div>
-      <div class="portal-form">
-        <label class="portal-field">Método<select id="checkoutProvider"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></label>
-      </div>
-      <button class="btn primary" onclick="createCheckout()">Preparar pagamento</button>
-      <div id="checkoutArea" class="portal-output"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">Consultar confirmação</div>
-      <div class="portal-form">
-        <label class="portal-field">Método<select id="verifyProvider"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></label>
-        <label class="portal-field">Referência<input id="verifyRef" placeholder="Referência recebida"></label>
-      </div>
-      <button class="btn" onclick="verifyPayment()">Consultar pagamento</button>
-      <div id="paymentResult" class="portal-output"></div>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-title">Histórico de pagamentos</div>
-    <div id="paymentHistory" class="portal-output">A consultar…</div>
   </div>
 </section>
 
@@ -889,6 +884,7 @@ $('authForm').addEventListener('submit',async ev=>{
     $('merchantPhone').textContent=phone;
     $('authPin').value='';$('authConfirm').value='';
     await loadDashboard();
+    if(!dashboard)navigate('subscription'); // sem assinatura activa: leva logo ao pagamento
   }catch(e){
     $('authError').textContent=errorMessage(e);
   }finally{
@@ -914,6 +910,7 @@ function toggleSidebar(force){
   else document.body.classList.remove('sidebar-open');
 }
 function navigate(page){
+  if(page==='plans'||page==='payments')page='subscription';
   const el=$('page-'+page);if(!el)return;
   if(page!=='whatsapp')stopPairingPoll();
   currentPage=page;
@@ -928,7 +925,7 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},plans:loadPlans,payments:loadPayments,reports:loadReports,settings:loadAccount})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},reports:loadReports,settings:loadAccount})[currentPage]?.();
 }
 
 function kpi(title,value,detail,color='blue'){
@@ -1366,104 +1363,110 @@ async function creditWallet(){
   }catch(e){el.textContent=errorMessage(e);}
 }
 
+let subPlan=null;
 async function loadSubscription(){
-  busy('subscriptionArea');
+  busy('subscriptionArea');busy('planArea');busy('payInfoArea','');busy('paymentHistory','A consultar histórico…');
   try{
-    const s=await api('/subscription'); // Servidor V5: {active, expiresAt}
-    const exp=s.expiresAt||null;
+    const sub=await api('/subscription'); // Servidor V5: {active, expiresAt}
+    const exp=sub.expiresAt||null;
     const days=exp?Math.ceil((Date.parse(exp)-Date.now())/86400000):null;
+    const soon=sub.active&&days!=null&&days<=5;
     $('subscriptionArea').innerHTML=
-      summaryRow('◇','Estado',s.active?'Activa':'Inactiva')+
-      summaryRow('◷','Validade',exp?dateFmt(exp):'Sem assinatura')+
-      (s.active&&days!=null?summaryRow('▤','Dias restantes',String(Math.max(days,0))):'')+
-      (s.active?'':'<div class="portal-actions"><button class="btn primary" onclick="navigate(\'payments\')">Renovar assinatura</button></div>');
-    $('sideSub').textContent=s.active?'Activa':'Inactiva';
+      '<div class="card-head"><div><div class="card-title">Estado da assinatura</div><div class="card-sub">'+(exp?'Válida até '+safe(dateFmt(exp)):'Ainda sem assinatura activada')+'</div></div>'
+      +'<span class="status '+(sub.active?(soon?'wait':'ok'):'fail')+'">'+(sub.active?(soon?'A expirar':'Activa'):'Inactiva')+'</span></div>'
+      +(sub.active&&days!=null?'<div class="portal-metric">'+Math.max(days,0)+' <small class="muted" style="font-size:13px;font-family:Manrope,sans-serif">dia(s) restantes</small></div>':'')
+      +(sub.active?(soon?'<div class="portal-note">A assinatura termina em breve. Renova abaixo para não perderes o acesso.</div>':'')
+        :'<div class="portal-note">Sem assinatura activa o painel, o WhatsApp e os pedidos ficam bloqueados. Segue os passos abaixo: <b>1)</b> paga, <b>2)</b> envia o comprovativo.</div>');
+    $('sideSub').textContent=sub.active?'Activa':'Inactiva';
     $('sideExpiry').textContent=exp?'Até '+dateFmt(exp):'—';
   }catch(e){fail('subscriptionArea',errorMessage(e));}
-}
 
-async function loadPlans(){
-  busy('plansArea');
-  try{
-    const j=await api('/app/subscription/plans');
-    serverPlans=(Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[]).filter(p=>p.available!==false&&p.priceCents!=null);
-    if(!serverPlans.length){$('plansArea').innerHTML='<div class="empty-data">Sem planos activos no servidor.</div>';return;}
-    $('plansArea').innerHTML=serverPlans.map((p,idx)=>{
-      const priceCents=p.priceCents!=null?Number(p.priceCents):p.precoCents!=null?Number(p.precoCents):p.price!=null?Math.round(Number(p.price)*100):p.preco!=null?Math.round(Number(p.preco)*100):0;
-      const days=Number(p.days??p.dias??0);
-      const name=p.name||p.nome||(days?days+' dias':'Plano');
-      const featured=idx===0;
-      return '<div class="plan'+(featured?' featured':'')+'">'
-        +(featured?'<span class="ribbon">RECOMENDADO</span>':'')
-        +'<h3>'+safe(name)+'</h3>'
-        +'<p>Assinatura comercial ITACHI.</p>'
-        +'<div class="price">'+safe(money(priceCents))+'<small> / '+(days||'—')+' dias</small></div>'
-        +'<div class="features"><span>Grupos e catálogo</span><span>Aparelhos autorizados</span><span>Dashboard e relatórios</span></div>'
-        +'<button class="btn primary" onclick="navigate(\'payments\')" style="width:100%">Preparar pagamento</button>'
-        +'</div>';
-    }).join('');
-  }catch(e){fail('plansArea',errorMessage(e));}
-}
-
-async function loadPayments(){
-  busy('checkoutPlanArea','A consultar planos…');busy('paymentHistory','A consultar histórico…');
   try{
     const j=await api('/app/subscription/plans');
     const list=Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[];
-    const p=list[0]||{};
-    if(p.available===false||p.priceCents==null){$('checkoutPlanArea').innerHTML='<div class="portal-hint">O plano ainda não está configurado no servidor (preço em falta).</div>';window.checkoutPlan=null;}
-    else{
-    const priceCents=p.priceCents!=null?Number(p.priceCents):p.precoCents!=null?Number(p.precoCents):p.price!=null?Math.round(Number(p.price)*100):p.preco!=null?Math.round(Number(p.preco)*100):0;
-    const days=Number(p.days??p.dias??0);
-    const name=p.name||p.nome||(days?days+' dias':'Plano');
-    $('checkoutPlanArea').innerHTML='<div class="portal-metric">'+safe(money(priceCents))+'</div><div class="portal-hint">'+safe(name)+' · '+(days||'—')+' dias</div>';
-    window.checkoutPlan=p;
+    subPlan=list.find(p=>p.available!==false&&p.priceCents!=null)||null;
+    if(!subPlan){
+      $('planArea').innerHTML='<div class="portal-hint">O plano ainda não está configurado no servidor (preço em falta). Fala com o administrador.</div>';
+    }else{
+      $('planArea').innerHTML='<div class="plan featured" style="padding:16px"><span class="ribbon">PLANO ÚNICO</span>'
+        +'<h3>Assinatura comercial</h3><div class="price">'+safe(money(subPlan.priceCents))+'<small> / '+safe(subPlan.days||'—')+' dias</small></div>'
+        +'<div class="features"><span>Grupos e catálogo</span><span>Aparelhos autorizados</span><span>Dashboard e relatórios</span><span>Renovar soma dias à validade actual</span></div></div>';
+      await loadPayInfo();
     }
-  }catch(e){$('checkoutPlanArea').textContent=errorMessage(e);}
+  }catch(e){$('planArea').textContent=errorMessage(e);}
+
   try{
     const h=await api('/app/subscription/history');
-    const list=Array.isArray(h.payments)?h.payments:Array.isArray(h.history)?h.history:Array.isArray(h.pagamentos)?h.pagamentos:Array.isArray(h)?h:[];
-    if(!list.length){$('paymentHistory').innerHTML='<div class="empty-data">Sem pagamentos.</div>';return;}
-    // Servidor V5: {provider, reference, days, expiresAt, paidAt}
+    const list=Array.isArray(h.payments)?h.payments:[];
+    if(!list.length){$('paymentHistory').innerHTML='<div class="empty-data">Ainda sem pagamentos.</div>';return;}
     $('paymentHistory').innerHTML='<div class="table-wrap"><table><thead><tr><th>Pago em</th><th>Método</th><th>Referência</th><th>Dias</th><th>Válido até</th></tr></thead><tbody>'
-      +list.map(p=>{const paid=p.paidAt||p.createdAt||p.created_at;return '<tr><td>'+safe(paid?dateFmt(paid):'—')+'</td><td>'+safe(({mpesa:'M-Pesa',emola:'e-Mola'})[p.provider]||p.provider||'—')+'</td><td class="mono">'+safe(p.reference||'—')+'</td><td class="mono">'+safe(p.days??'—')+'</td><td>'+safe(p.expiresAt?dateFmt(p.expiresAt):'—')+'</td></tr>';}).join('')
+      +list.map(p=>'<tr><td>'+safe(p.paidAt?dateFmt(p.paidAt):'—')+'</td><td>'+safe(({mpesa:'M-Pesa',emola:'e-Mola'})[p.provider]||p.provider||'—')+'</td><td class="mono">'+safe(p.reference||'—')+'</td><td class="mono">'+safe(p.days??'—')+'</td><td>'+safe(p.expiresAt?dateFmt(p.expiresAt):'—')+'</td></tr>').join('')
       +'</tbody></table></div>';
   }catch(e){$('paymentHistory').textContent=errorMessage(e);}
 }
-async function createCheckout(){
-  const el=$('checkoutArea');
-  if(!confirm('Preparar pagamento?'))return;
-  el.textContent='A preparar…';
+
+// Passo 1: instruções de pagamento (POST /app/subscription/checkout só devolve o destino; não cobra nada)
+async function loadPayInfo(){
+  const el=$('payInfoArea'),provider=$('payProvider').value;
+  $('verifyProvider').value=provider;
+  if(!subPlan){el.innerHTML='';return;}
+  el.innerHTML='<div class="portal-hint">A consultar…</div>';
   try{
-    const provider=$('checkoutProvider').value;
     const j=await api('/app/subscription/checkout','POST',{provider});
-    // Servidor V5: {status:'awaiting_payment', provider, receiver, plan:{days,priceCents}}
-    const amountCents=j.plan?.priceCents??null,days=j.plan?.days??null;
-    el.innerHTML=summaryRow('▣','Enviar para',(provider==='mpesa'?'M-Pesa ':'e-Mola ')+(j.receiver||'—'))
-      +(amountCents!=null?summaryRow('₥','Valor',money(amountCents)):'')
-      +(days?summaryRow('◷','Duração',days+' dias'):'')
-      +'<div class="portal-hint">Envia o valor exacto para o número acima. Depois copia a referência da SMS de confirmação e usa "Consultar confirmação" ao lado.</div>';
-    $('verifyProvider').value=provider;
-  }catch(e){el.textContent=errorMessage(e);}
+    const name=provider==='mpesa'?'M-Pesa':'e-Mola';
+    el.innerHTML='<div class="portal-note"><b>Como pagar</b><br>'
+      +'1. Abre o '+safe(name)+' e faz uma transferência para <b class="mono">'+safe(j.receiver||'—')+'</b><br>'
+      +'2. Valor exacto: <b class="mono">'+safe(money(j.plan?.priceCents??subPlan.priceCents))+'</b><br>'
+      +'3. Guarda a SMS de confirmação e usa o passo 2 ao lado.</div>';
+  }catch(e){el.innerHTML='<div class="portal-hint" style="color:var(--rose)">'+safe(errorMessage(e))+'</div>';}
 }
-async function verifyPayment(){
+
+// Tenta extrair a referência de uma SMS colada (M-Pesa: "Confirmado XXXXXXXXXX"; e-Mola: "ID da transacao: …")
+function extractRef(t){
+  t=String(t||'').trim();if(!t)return '';
+  if(/^[A-Za-z0-9.]{5,80}$/.test(t))return t.toUpperCase();
+  let m=t.match(/(?:Confirmado|Confirmed|ID(?:\s+da\s+transac[cç][aã]o)?|Ref(?:er[eê]ncia)?)[:\s]+([A-Z0-9][A-Z0-9.]{4,79})/i);
+  if(m)return m[1].replace(/\.$/,'').toUpperCase();
+  m=t.match(/\b(?=[A-Z0-9.]*\d)(?=[A-Z0-9.]*[A-Z])[A-Z0-9.]{8,}\b/);
+  return m?m[0].replace(/\.$/,''):'';
+}
+function fillRefFromText(){
+  const t=$('receiptText').value,r=extractRef(t);
+  if(r)$('verifyRef').value=r;
+  if(/e-?mola/i.test(t))$('verifyProvider').value='emola';else if(/m-?pesa/i.test(t))$('verifyProvider').value='mpesa';
+}
+function receiptInput(){
+  const provider=$('verifyProvider').value,reference=$('verifyRef').value.trim().replace(/\.$/,'').toUpperCase();
+  if(!/^[A-Z0-9.]{5,80}$/.test(reference))throw new Error('Referência inválida. Usa só letras e números (mín. 5), por exemplo ABC1D2EF3G.');
+  return {provider,reference};
+}
+const receiptLabel={not_found:'Ainda não encontrado. Confirma a referência e o método; se acabaste de pagar, espera 1–2 minutos e tenta de novo.',pending:'Pagamento recebido, a aguardar confirmação.',verified:'Pagamento confirmado.',consumed:'Este comprovativo já foi utilizado.'};
+async function checkReceipt(){
   const el=$('paymentResult');el.textContent='A consultar…';
   try{
-    const provider=$('verifyProvider').value,reference=$('verifyRef').value.trim();
-    if(reference.length<4)throw new Error('Referência inválida.');
-    // Servidor V5: status = not_found | pending | verified | consumed.
-    // "verified" só confirma o pagamento; a activação exige POST /subscription/redeem.
+    const {provider,reference}=receiptInput();
     const j=await api('/app/subscription/payment-status?provider='+encodeURIComponent(provider)+'&reference='+encodeURIComponent(reference));
-    const label={not_found:'Não encontrado (ainda não chegou ou referência errada)',pending:'Recebido, a aguardar confirmação',verified:'Confirmado',consumed:'Já utilizado'}[j.status]||String(j.status||'—');
-    el.innerHTML=summaryRow('◈','Estado',label)+(j.amountCents!=null?summaryRow('₥','Valor',money(j.amountCents)):'');
-    if(j.status==='verified'){
-      if(!confirm('Pagamento confirmado. Activar a assinatura agora?'))return;
-      const r=await api('/subscription/redeem','POST',{provider,reference});
-      el.innerHTML+=summaryRow('◷','Assinatura válida até',r.expiresAt?dateFmt(r.expiresAt):'—');
-      toast('Assinatura activada.');
-      await loadDashboard();
-    }
+    el.innerHTML=summaryRow('◈','Estado',receiptLabel[j.status]||String(j.status||'—'))+(j.amountCents!=null?summaryRow('₥','Valor',money(j.amountCents)):'');
+    return j;
   }catch(e){el.textContent=errorMessage(e);}
+}
+// Passo 2: confirmar e activar (POST /subscription/redeem exige pagamento confirmado para esta conta e valor igual ao plano)
+async function redeemReceipt(){
+  const el=$('paymentResult'),b=$('redeemBtn');
+  let inp;try{inp=receiptInput();}catch(e){el.textContent=e.message;return;}
+  b.disabled=true;
+  try{
+    const j=await checkReceipt();
+    if(!j||j.status!=='verified')return;
+    if(!confirm('Activar a assinatura com este comprovativo ('+inp.reference+')?'))return;
+    el.textContent='A activar…';
+    const r=await api('/subscription/redeem','POST',inp);
+    $('verifyRef').value='';$('receiptText').value='';
+    toast('Assinatura activada.');
+    await loadSubscription();
+    $('paymentResult').innerHTML=summaryRow('◇','Assinatura activada','Válida até '+(r.expiresAt?dateFmt(r.expiresAt):'—'));
+  }catch(e){el.textContent=errorMessage(e);}
+  finally{b.disabled=false;}
 }
 
 async function loadReports(){
