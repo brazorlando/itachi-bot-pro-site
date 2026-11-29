@@ -595,7 +595,12 @@ tbody tr:hover{background:#151922}
     </div>
     <div class="portal-actions"><button class="btn primary" onclick="addGroup()">Adicionar e activar</button></div>
   </div>
-  <div class="card" id="groupsArea" style="margin-top:16px"></div>
+  <div class="portal-toolbar" style="margin-top:16px">
+    <label class="portal-field">Procurar grupo<input id="groupSearch" autocomplete="off" placeholder="Nome, descrição ou JID" oninput="groupSearchDebounced()"></label>
+    <button class="btn" onclick="loadGroups(true)">↻ Actualizar lista</button>
+  </div>
+  <div id="groupsInfo"></div>
+  <div class="card" id="groupsArea"></div>
 </section>
 
 <section class="page" id="page-whatsapp">
@@ -1213,18 +1218,35 @@ document.addEventListener('click',e=>{
 });
 
 const groupModes={vendas:'Vendas',fornecimento:'Fornecimento',normal:'Normal'};
-async function loadGroups(){
+let groupSearchTimer=null;
+function groupSearchDebounced(){clearTimeout(groupSearchTimer);groupSearchTimer=setTimeout(()=>loadGroups(),350);}
+// Servidor novo: GET /groups?q=&limit= (lista os grupos do WhatsApp) e PATCH /groups/<jid>. Servidor antigo: só configurados e POST /groups.
+async function loadGroups(refresh){
   busy('groupsArea');
+  const q=($('groupSearch')?.value||'').trim();
   try{
-    const [g,pr]=await Promise.all([api('/groups'),api('/app/products?includeDisabled=true').catch(()=>({products:[]}))]);
-    const list=Array.isArray(g.groups)?g.groups:[];
+    const qs='?limit=100'+(q?'&q='+encodeURIComponent(q):'')+(refresh===true?'&refresh=1':'');
+    const [g,pr]=await Promise.all([api('/groups'+qs),api('/app/products?includeDisabled=true').catch(()=>({products:[]}))]);
+    let list=Array.isArray(g.groups)?g.groups:[];
+    if(q&&g.total===undefined){ // servidor antigo ignora q: filtra aqui
+      const nq=q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      list=list.filter(x=>[x.name,x.subject,x.groupJid,x.jid].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(nq));
+    }
+    const info=[];
+    if(g.whatsapp&&g.whatsapp.connected===false)info.push('<div class="portal-note">WhatsApp desligado: só aparecem grupos já configurados. Liga o WhatsApp para ver todos os teus grupos.</div>');
+    if(g.aviso)info.push('<div class="portal-note">'+safe(g.aviso)+'</div>');
+    if(g.total!==undefined)info.push('<div class="portal-hint" style="margin:0 0 8px">'+list.length+' de '+g.total+' grupo(s).</div>');
+    $('groupsInfo').innerHTML=info.join('');
     const counts={};(pr.products||[]).forEach(x=>{const k=x.groupJid||'*';counts[k]=(counts[k]||0)+1;});
-    if(!list.length){busy('groupsArea','Sem grupos configurados. Adiciona o primeiro acima.');return;}
+    if(!list.length){busy('groupsArea',q?'Nenhum grupo corresponde à pesquisa.':'Sem grupos. Liga o WhatsApp ou adiciona um grupo acima.');return;}
+    $('groupsArea').className='card';
     $('groupsArea').innerHTML=list.map(gr=>{
-      const jid=gr.groupJid||gr.jid||'',on=gr.enabled===true,mode=gr.mode||'vendas',c=counts[jid]||0;
-      return '<div class="group-row"><div style="min-width:0"><b>'+safe(gr.name||'Grupo sem nome')+'</b>'
+      const jid=gr.groupJid||gr.jid||'',on=gr.enabled!==false,mode=gr.mode||'vendas',c=counts[jid]||0;
+      const title=gr.name||gr.subject||gr.savedName||'Grupo sem nome';
+      const meta=[gr.size!=null?gr.size+' membros':'',c+' produto(s)',gr.botIsAdmin===true?'bot é admin':gr.botIsAdmin===false?'bot não é admin':'',gr.configured===false?'configuração padrão (activo, vendas)':''].filter(Boolean).join(' · ');
+      return '<div class="group-row"><div style="min-width:0"><b>'+safe(title)+'</b>'
         +'<div class="mono" style="margin-top:4px;overflow-wrap:anywhere">'+safe(jid)+'</div>'
-        +'<div class="muted" style="font-size:11px;margin-top:3px">'+c+' produto(s) no catálogo</div></div>'
+        +'<div class="muted" style="font-size:11px;margin-top:3px">'+safe(meta)+'</div></div>'
         +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'
         +'<select class="grp-mode" data-jid="'+safe(jid)+'" data-enabled="'+on+'" style="width:auto;padding:7px 10px;font-size:12px">'
         +Object.keys(groupModes).map(m=>'<option value="'+m+'"'+(m===mode?' selected':'')+'>'+groupModes[m]+'</option>').join('')+'</select>'
@@ -1232,11 +1254,19 @@ async function loadGroups(){
         +'<button class="btn small grp-toggle '+(on?'ghost':'primary')+'" data-jid="'+safe(jid)+'" data-enabled="'+on+'">'+(on?'Desactivar':'Activar')+'</button>'
         +'</div></div>';
     }).join('');
-  }catch(e){fail('groupsArea',errorMessage(e));}
+  }catch(e){$('groupsInfo').innerHTML='';fail('groupsArea',errorMessage(e));}
 }
 async function saveGroup(body){
-  try{await api('/groups','POST',body);toast('Grupo actualizado.');await loadGroups();}
-  catch(e){toast(errorMessage(e));await loadGroups();}
+  const {groupJid,...patch}=body;
+  try{
+    try{await api('/groups/'+encodeURIComponent(groupJid),'PATCH',patch);}
+    catch(e){
+      if(!/rota nao encontrada/i.test(String(e.message)))throw e;
+      await api('/groups','POST',body); // servidor antigo
+    }
+    toast('Grupo actualizado.');
+  }catch(e){toast(errorMessage(e));}
+  await loadGroups();
 }
 async function addGroup(){
   const jid=$('newGroupJid').value.trim(),name=$('newGroupName').value.trim();
