@@ -627,8 +627,8 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="card-title">Novo produto</div>
     <p class="portal-hint">Se já existir um produto igual (mesmo grupo, tipo e quantidade), só o preço é actualizado e volta a ficar activo.</p>
     <div class="portal-form">
-      <label class="portal-field">Grupo<select id="npGroup"><option value="*">Todos os grupos</option></select></label>
-      <label class="portal-field">Tipo<select id="npType" onchange="npTypeChanged()"><option value="mb">MB (diário)</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="stock">Stock</option><option value="ilimitado">Ilimitado</option></select></label>
+      <label class="portal-field">Grupo<select id="npGroup" onchange="npGroupChanged()"><option value="*">Todos os grupos</option></select></label>
+      <label class="portal-field">Tipo<select id="npType" onchange="npTypeChanged()"><option value="mb">MB (diário)</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="stock">Fornecimento em GB</option><option value="credito">Crédito (MT)</option><option value="ilimitado">Ilimitado</option></select></label>
       <label class="portal-field"><span id="npQtyLabel">Quantidade (MB)</span><input id="npQty" type="number" min="100" placeholder="1024"></label>
       <label class="portal-field">Preço (MT)<input id="npPrice" inputmode="decimal" autocomplete="off" placeholder="150,00"></label>
     </div>
@@ -638,7 +638,7 @@ tbody tr:hover{background:var(--panel-2)}
   <div class="portal-toolbar">
     <label class="portal-field">Pesquisar<input id="prodSearch" autocomplete="off" placeholder="Tipo, quantidade ou grupo" oninput="filterProducts()"></label>
     <label class="portal-field">Estado<select id="prodStatus" onchange="filterProducts()"><option value="all">Todos</option><option value="1">Activos</option><option value="0">Inactivos</option></select></label>
-    <label class="portal-field">Tipo<select id="prodType" onchange="filterProducts()"><option value="all">Todos</option><option value="mb">MB</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="stock">Stock</option><option value="ilimitado">Ilimitado</option></select></label>
+    <label class="portal-field">Tipo<select id="prodType" onchange="filterProducts()"><option value="all">Todos</option><option value="mb">MB</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="stock">Fornecimento (GB)</option><option value="credito">Crédito (MT)</option><option value="ilimitado">Ilimitado</option></select></label>
   </div>
   <div id="productsCount" class="portal-hint" style="margin-top:0"></div>
   <div class="product-grid" id="productsArea"></div>
@@ -917,7 +917,7 @@ const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const text=s=>String(s??'').trim();
 const num=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('pt-MZ').format(Number(n)):'Não comunicado';
 const money=cents=>Number.isFinite(Number(cents))?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(cents)/100)+' MT':'Não comunicado';
-const qtyLabel=p=>p.quantityMB==null?'—':p.type==='ilimitado'?num(p.quantityMB)+' dia(s)':num(p.quantityMB)+' MB';
+const qtyLabel=p=>p.quantityMB==null?'—':p.type==='stock'?(Number(p.quantityMB)/1024).toLocaleString('pt-PT',{maximumFractionDigits:2})+' GB':p.type==='credito'?num(p.quantityMB)+' MT de crédito':p.type==='ilimitado'?num(p.quantityMB)+' dia(s)':num(p.quantityMB)+' MB';
 const phoneNormalize=v=>String(v).replace(/\D/g,'').replace(/^258/,'');
 const dateFmt=raw=>{const t=Date.parse(raw);return Number.isNaN(t)?String(raw).slice(0,10):new Intl.DateTimeFormat('pt-MZ',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(t));};
 
@@ -1573,25 +1573,46 @@ async function toggleNewProduct(){
   if(show){
     try{
       const g=await api('/groups?limit=100'),list=Array.isArray(g.groups)?g.groups:[];
+      window.npModes={};list.forEach(x=>{window.npModes[x.groupJid||x.jid||'']=String(x.mode||x.groupMode||'').toLowerCase();});
       $('npGroup').innerHTML='<option value="*">Todos os grupos</option>'+list.map(x=>{const jid=x.groupJid||x.jid||'';return '<option value="'+safe(jid)+'">'+safe(x.name||x.subject||x.savedName||jid)+'</option>';}).join('');
     }catch(_){}
   }
 }
+window.npModes={};
+function npGroupChanged(){
+  const m=window.npModes[$('npGroup').value]||'';
+  const allowed=m==='fornecimento'?['stock','credito']:m==='vendas'?['mb','semanal','mensal','ilimitado']:['mb','semanal','mensal','stock','credito','ilimitado'];
+  const sel=$('npType');
+  Array.from(sel.options).forEach(o=>{o.hidden=!allowed.includes(o.value);o.disabled=!allowed.includes(o.value);});
+  if(!allowed.includes(sel.value))sel.value=allowed[0];
+  npTypeChanged();
+}
 function npTypeChanged(){
-  const t=$('npType').value;
-  $('npQtyLabel').textContent=t==='ilimitado'?'Duração (dias)':'Quantidade (MB)';
-  $('npQty').min=t==='ilimitado'?1:100;$('npQty').placeholder=t==='ilimitado'?'30':'1024';
+  const t=$('npType').value,q=$('npQty');
+  const L={ilimitado:'Duração (dias)',stock:'Quantidade (GB, até 1000)',credito:'Crédito (MT)'};
+  $('npQtyLabel').textContent=L[t]||'Quantidade (MB)';
+  q.min=t==='ilimitado'?1:t==='stock'?1:t==='credito'?1:100;
+  q.step=t==='stock'?'any':'1';
+  q.placeholder=t==='ilimitado'?'30':t==='stock'?'10':t==='credito'?'50':'1024';
 }
 async function createProduct(){
   const type=$('npType').value,qty=Number($('npQty').value),raw=$('npPrice').value.replace(',','.').trim(),msg=$('npMsg');
-  const okQty=type==='ilimitado'?(qty>=1&&qty<=365):type==='mb'?(qty>=100&&qty<=1024000):(qty>=100&&qty<=10240);
-  if(!Number.isInteger(qty)||!okQty){msg.textContent=type==='ilimitado'?'Duração entre 1 e 365 dias.':'Quantidade entre 100 e '+(type==='mb'?'1 024 000':'10 240')+' MB.';return;}
+  let qtyMB=qty;
+  if(type==='stock'){
+    if(!(qty>=0.1&&qty<=1000)){msg.textContent='Quantidade entre 0,1 e 1000 GB.';return;}
+    qtyMB=Math.round(qty*1024);
+  }else if(type==='credito'){
+    if(!Number.isInteger(qty)||qty<1||qty>100000){msg.textContent='Crédito entre 1 e 100 000 MT.';return;}
+  }else{
+    const okQty=type==='ilimitado'?(qty>=1&&qty<=365):type==='mb'?(qty>=100&&qty<=1024000):(qty>=100&&qty<=10240);
+    if(!Number.isInteger(qty)||!okQty){msg.textContent=type==='ilimitado'?'Duração entre 1 e 365 dias.':'Quantidade entre 100 e '+(type==='mb'?'1 024 000':'10 240')+' MB.';return;}
+  }
   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){msg.textContent='Preço inválido. Exemplo: 150,00';return;}
   const cents=Math.round(Number(raw)*100);
   if(!Number.isSafeInteger(cents)||cents<=0||cents>1000000000){msg.textContent='Preço fora dos limites.';return;}
   const b=$('npBtn');b.disabled=true;msg.textContent='A criar…';
   try{
-    await api('/catalog','POST',{groupJid:$('npGroup').value||'*',type,quantityMB:qty,priceCents:cents});
+    await api('/catalog','POST',{groupJid:$('npGroup').value||'*',type,quantityMB:qtyMB,priceCents:cents});
     msg.textContent='';$('npQty').value='';$('npPrice').value='';toggleNewProduct();toast('Produto guardado.');await loadProducts();
   }catch(e){msg.textContent=errorMessage(e);}
   finally{b.disabled=false;}

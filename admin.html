@@ -130,6 +130,7 @@ tr:last-child td{border-bottom:0}
   <nav>
     <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
     <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
+    <button data-panel="ussd" data-title="Fluxos USSD"><span class="ico">☎</span> Fluxos USSD</button>
     <button data-panel="sales" data-title="Vendas e carteiras"><span class="ico">▥</span> Vendas</button>
     <button data-panel="merchants" data-title="Comerciantes"><span class="ico">☷</span> Comerciantes</button>
     <button data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
@@ -396,6 +397,18 @@ tr:last-child td{border-bottom:0}
       <div class="card" style="margin-top:16px"><h2>Por comerciante (maior gasto primeiro)</h2><div id="aiMerch" class="empty">—</div></div>
     </section>
 
+    <!-- ===== FLUXOS USSD ===== -->
+    <section class="panel" id="panel-ussd">
+      <div class="page-head"><div><div class="eyebrow">APK</div><h1>Fluxos USSD</h1><p>Caminhos USSD de cada tipo de pacote. O comerciante só liga/desliga os tipos que o telemóvel faz.</p></div>
+        <div class="row" style="flex:none"><button class="btn" onclick="loadUssd()">Actualizar</button><button class="btn" onclick="resetUssd()">Repor padrão (todos)</button></div></div>
+      <div id="usNote"></div>
+      <div class="notice" id="usVer">—</div>
+      <div class="notice">Depois de guardar, pede ao Claude para compilar o APK: os fluxos ficam dentro do APK e o comerciante só liga/desliga os tipos.</div>
+      <div class="card" style="margin-top:16px"><h2>Respostas possíveis</h2>
+        <div style="font-size:12.5px;line-height:1.7"><span class="mono">{NUMERO}</span> número do cliente · <span class="mono">{MB}</span> megas · <span class="mono">{GB}</span> gigas · <span class="mono">{VALOR}</span> meticais do crédito · <span class="mono">{DIAS}</span> dias do ilimitado<br><span class="mono">{OPCAO}</span> o ITACHI escolhe no ecrã a opção cujo texto tem o TEXTO da etapa (ex.: "Minha Conta =&gt; {OPCAO}")<br><span class="mono">{PACOTE}</span> o ITACHI escolhe a opção que corresponde ao pacote do pedido<br>Uma etapa por linha, no formato <span class="mono">TEXTO DO MENU =&gt; RESPOSTA</span>. Nunca PIN. Máximo 15 etapas.</div></div>
+      <div id="usCards"></div>
+    </section>
+
     <!-- ===== VENDAS ===== -->
     <section class="panel" id="panel-sales">
       <div class="page-head"><div><div class="eyebrow">Negócio</div><h1>Vendas e carteiras</h1><p>Saldo total das carteiras dos clientes de todos os comerciantes, vendas totais e o ranking de quem mais vendeu.</p></div>
@@ -510,7 +523,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
-    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadSales();loadApk();openFromHash();
+    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadSales();loadUssd();loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -848,6 +861,46 @@ async function loadSales(){
   }
 }
 function slOpen(phone){const b=document.querySelector('[data-panel="merchants"]');if(b)b.click();openMerchant(phone);}
+/* ===== FLUXOS USSD (GET/PUT /admin/ussd-flows, POST /admin/ussd-flows/reset) ===== */
+const US_TYPES=[['mb','Transferir megas (avulso)'],['stock','Fornecimento em GB'],['semanal','Megas semanais'],['mensal','Megas mensais'],['ilimitado_semanal','Ilimitado semanal'],['ilimitado_mensal','Ilimitado mensal'],['credito','Transferir crédito (MT)']];
+function usRender(j){
+  const f=j.flows||{};
+  $('usVer').textContent='Versão '+(j.version??0)+' · guardado em '+(j.updatedAt?new Date(j.updatedAt).toLocaleString('pt-PT'):'— (valores por defeito)');
+  const types=US_TYPES.map(t=>t[0]);Object.keys(f).forEach(k=>{if(!types.includes(k))types.push(k);});
+  $('usCards').innerHTML=types.filter(k=>f[k]).map(k=>{
+    const x=f[k],lab=(US_TYPES.find(t=>t[0]===k)||[])[1]||x.label||k,steps=Array.isArray(x.steps)?x.steps.join('\n'):String(x.steps||'');
+    return '<div class="card" style="margin-top:16px" data-k="'+esc(k)+'"><h2>'+esc(lab)+' <span class="mono" style="color:var(--muted);font-size:11px">'+esc(k)+'</span></h2>'
+      +'<label style="display:block;font-size:12px;color:var(--muted)">Código USSD<input class="us-code mono" value="'+esc(x.code||'')+'" style="width:100%;margin-top:4px"></label>'
+      +'<label style="display:block;font-size:12px;color:var(--muted);margin-top:10px">Etapas (uma por linha)<textarea class="us-steps mono" rows="'+Math.min(10,Math.max(4,(x.steps||[]).length+1))+'" style="width:100%;margin-top:4px" spellcheck="false">'+esc(steps)+'</textarea></label>'
+      +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" class="us-en"'+(x.enabledByDefault?' checked':'')+'> Ligado por defeito no APK</label>'
+      +'<div class="row" style="margin-top:12px"><button class="btn primary" data-k="'+esc(k)+'" onclick="saveUssd(this.dataset.k)">Guardar</button><button class="btn" data-k="'+esc(k)+'" onclick="resetUssdOne(this.dataset.k)">Repor padrão</button></div><div class="us-msg" style="margin-top:8px;font-size:12.5px"></div></div>';
+  }).join('');
+}
+async function loadUssd(){
+  try{$('usNote').innerHTML='';usRender(await adminFetch('/admin/ussd-flows'));}
+  catch(e){$('usNote').innerHTML=(e.status===404||e.status===405)?'<div class="notice">O servidor ainda não tem a rota <span class="mono">/admin/ussd-flows</span>.</div>':'<div class="notice">'+esc(e.message)+'</div>';}
+}
+async function saveUssd(k){
+  const c=document.querySelector('#usCards .card[data-k="'+k+'"]'),m=c.querySelector('.us-msg');
+  const flow={code:c.querySelector('.us-code').value.trim(),steps:c.querySelector('.us-steps').value.split('\n').map(x=>x.trim()).filter(Boolean),enabledByDefault:c.querySelector('.us-en').checked};
+  m.style.color='var(--muted)';m.textContent='A guardar…';
+  try{const f={};f[k]=flow;usRender(await adminFetch('/admin/ussd-flows','PUT',{flows:f}));const c2=document.querySelector('#usCards .card[data-k="'+k+'"] .us-msg');if(c2){c2.style.color='var(--green,#4ade80)';c2.textContent='Guardado.';}}
+  catch(e){m.style.color='var(--rose,#f87171)';m.textContent=e.message;}
+}
+async function resetUssd(){
+  if(!confirm('Repor TODOS os fluxos USSD para os valores por defeito?'))return;
+  try{usRender(await adminFetch('/admin/ussd-flows/reset','POST',{}));}catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+}
+async function resetUssdOne(k){
+  if(!confirm('Repor este fluxo? Vai buscar o padrão do servidor.'))return;
+  try{
+    const d=await adminFetch('/admin/ussd-flows'),cur=d.flows||{};
+    await adminFetch('/admin/ussd-flows/reset','POST',{});
+    const def=await adminFetch('/admin/ussd-flows'),f={};
+    Object.keys(cur).forEach(t=>{if(t!==k)f[t]=cur[t];});
+    usRender(Object.keys(f).length?await adminFetch('/admin/ussd-flows','PUT',{flows:f}):def);
+  }catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+}
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
   if(!/^8d{8}$/.test(phone)){wait('Número inválido (9 dígitos).');return;}
