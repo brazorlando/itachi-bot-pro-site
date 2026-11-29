@@ -884,7 +884,7 @@ async function saveUssd(k){
   const c=document.querySelector('#usCards .card[data-k="'+k+'"]'),m=c.querySelector('.us-msg');
   const flow={code:c.querySelector('.us-code').value.trim(),steps:c.querySelector('.us-steps').value.split('\n').map(x=>x.trim()).filter(Boolean),enabledByDefault:c.querySelector('.us-en').checked};
   m.style.color='var(--muted)';m.textContent='A guardar…';
-  try{const f={};f[k]=flow;usRender(await adminFetch('/admin/ussd-flows','PUT',{flows:f}));const c2=document.querySelector('#usCards .card[data-k="'+k+'"] .us-msg');if(c2){c2.style.color='var(--green,#4ade80)';c2.textContent='Guardado.';}}
+  try{const f={};f[k]=flow;const pr=await adminFetch('/admin/ussd-flows','PUT',{flows:f});usRender(pr&&pr.flows?pr:await adminFetch('/admin/ussd-flows'));usRender(await adminFetch('/admin/ussd-flows?t='+Date.now()));const c2=document.querySelector('#usCards .card[data-k="'+k+'"] .us-msg');if(c2){c2.style.color='var(--green,#4ade80)';c2.textContent='Guardado.';}}
   catch(e){m.style.color='var(--rose,#f87171)';m.textContent=e.message;}
 }
 async function resetUssd(){
@@ -893,7 +893,7 @@ async function resetUssd(){
 }
 async function resetUssdOne(k){
   if(!confirm('Repor este fluxo para o padrão?'))return;
-  try{usRender(await adminFetch('/admin/ussd-flows/reset?type='+encodeURIComponent(k),'POST',{type:k}));}
+  try{await adminFetch('/admin/ussd-flows/reset?type='+encodeURIComponent(k),'POST',{type:k});usRender(await adminFetch('/admin/ussd-flows?t='+Date.now()));}
   catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
 }
 async function resetPin(){
