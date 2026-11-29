@@ -298,6 +298,15 @@ tr:last-child td{border-bottom:0}
           <div class="row" style="flex:none"><button class="btn" onclick="lookupAccount()">Consultar conta</button><button class="btn primary" onclick="saveAccountLimit()">Guardar excepção</button></div>
           <div id="lmInfo" class="log" style="margin-top:12px;min-height:60px">Consulta uma conta para ver os aparelhos usados.</div>
         </div>
+        <div class="card wide">
+          <h2>Redefinir PIN</h2>
+          <p>Para comerciantes que esqueceram o PIN. Define um PIN novo de 4 dígitos (não trivial) e termina todas as sessões da conta. Entrega o PIN ao comerciante e pede-lhe para o alterar na conta.</p>
+          <div class="two">
+            <div class="field"><label>Número</label><input id="rpPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+            <div class="field"><label>Novo PIN (4 dígitos)</label><input id="rpPin" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+          </div>
+          <button class="btn primary" onclick="resetPin()">Redefinir PIN</button>
+        </div>
       </div>
     </section>
 
@@ -603,6 +612,16 @@ async function saveGlobalLimit(){
   wait('A guardar…');
   try{wait('OK: '+JSON.stringify(await adminFetch('/admin/settings','PATCH',{maxDevices:v})));}
   catch(e){wait(limitsMissing(e)?'O servidor ainda não tem a rota /admin/settings.':'Falha: '+e.message);}
+}
+// Servidor novo: POST /admin/accounts/reset-pin {phone,newPin} -> {ok}
+async function resetPin(){
+  const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
+  if(!/^8d{8}$/.test(phone)){wait('Número inválido (9 dígitos).');return;}
+  if(!/^[0-9]{4}$/.test(newPin)||new Set(newPin).size===1){wait("PIN: 4 dígitos e não trivial (ex.: não 1111).");return;}
+  if(!confirm('Redefinir o PIN de '+phone+'? Todas as sessões dele serão terminadas.'))return;
+  wait('A redefinir…');
+  try{await adminFetch('/admin/accounts/reset-pin','POST',{phone,newPin});$('rpPin').value='';wait('PIN de '+phone+' redefinido. Entrega o novo PIN ao comerciante.');}
+  catch(e){wait(e.status===404||e.status===405?'O servidor ainda não tem a rota /admin/accounts/reset-pin (ou a conta não existe).':'Falha: '+e.message);}
 }
 async function lookupAccount(){
   const phone=phoneNorm($('lmPhone').value);

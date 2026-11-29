@@ -404,6 +404,7 @@ tbody tr:hover{background:#151922}
       <button type="button" class="btn" onclick="downloadApk()">⬇ Baixar o APK</button>
       <a class="btn" href="https://wa.me/258844448108?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20ITACHI%20BOT%20PRO." target="_blank" rel="noopener noreferrer">Suporte no WhatsApp</a>
     </div>
+    <button type="button" class="btn ghost" onclick="forgotPin()" style="margin-top:10px">Esqueci o PIN</button>
     <button type="button" class="btn ghost" onclick="testConnection()" style="margin-top:10px">◉ Verificar ligação ao servidor</button>
     <div id="connectionReport" class="conn">API através de /backend · proxy Vercel → CyberHost.</div>
     <div class="auth-note">Os dados da API não são simulados. Nunca partilhes PINs nem chaves.</div>
@@ -888,6 +889,11 @@ async function downloadApk(){
     const a=document.createElement('a');a.href=API+'/apk/download';a.download='itachi-bot-pro'+(j.version?'-'+j.version:'')+'.apk';
     document.body.appendChild(a);a.click();a.remove();
   }catch(e){toast('Não foi possível obter o APK agora. Tenta de novo ou fala com o suporte.');}
+}
+function forgotPin(){
+  const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/D/g,'').slice(-9):'';
+  const t='Olá, esqueci o PIN do ITACHI BOT PRO'+(n?' (número '+n+')':'')+'. Preciso de redefinir.';
+  window.open('https://wa.me/258844448108?text='+encodeURIComponent(t),'_blank','noopener,noreferrer');
 }
 function setAuthMode(mode){
   authMode=mode;
