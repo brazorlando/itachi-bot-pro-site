@@ -134,6 +134,7 @@ tr:last-child td{border-bottom:0}
     <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
     <button data-panel="limits" data-title="Limites de aparelhos"><span class="ico">▤</span> Limites</button>
     <button data-panel="ai" data-title="Consumo da IA"><span class="ico">✦</span> IA</button>
+    <button data-panel="refs" data-title="Convites"><span class="ico">✚</span> Convites</button>
     <button data-panel="apk" data-title="APK"><span class="ico">⬇</span> APK</button>
     <button data-panel="actions" data-title="Acções"><span class="ico">⚙</span> Acções</button>
     <button data-panel="security" data-title="Segurança"><span class="ico">◉</span> Segurança</button>
@@ -247,6 +248,10 @@ tr:last-child td{border-bottom:0}
         </div>
         <div class="field"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Ex.: Melhor preço para começar"></div>
         <div class="field"><label>Máx. de aparelhos por conta (vazio = usar o padrão)</label><input id="pDevices" type="number" min="1" max="50" placeholder="Ex.: 5"></div>
+        <div class="two">
+          <div class="field"><label>Recompensa de convite (quando o convidado paga este plano)</label><select id="pRefType"><option value="none">Sem recompensa</option><option value="days">Dias adicionais</option><option value="percent">% de desconto na próxima compra</option></select></div>
+          <div class="field"><label>Tamanho (dias ou %)</label><input id="pRefValue" type="number" min="0" max="365" placeholder="Ex.: 15"></div>
+        </div>
         <div class="two">
           <div class="field"><label>Estado</label><select id="pEnabled"><option value="true">Activo (visível aos comerciantes)</option><option value="false">Inactivo (escondido)</option></select></div>
           <div class="field"><label>Destaque</label><select id="pFeatured"><option value="false">Normal</option><option value="true">Recomendado</option></select></div>
@@ -388,6 +393,27 @@ tr:last-child td{border-bottom:0}
       <div class="card" style="margin-top:16px"><h2>Por comerciante (maior gasto primeiro)</h2><div id="aiMerch" class="empty">—</div></div>
     </section>
 
+    <!-- ===== CONVITES ===== -->
+    <section class="panel" id="panel-refs">
+      <div class="page-head"><div><div class="eyebrow">Crescimento</div><h1>Convites e recompensas</h1><p>Quem convida ganha quando o convidado faz o primeiro pagamento. O tipo e o tamanho da recompensa definem-se <b>por plano</b> (separador Planos → campo Recompensa de convite).</p></div></div>
+      <div id="refNote"></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Definições</h2>
+          <div class="two">
+            <div class="field"><label>Sistema de convites</label><select id="rfEnabled"><option value="false">Desligado</option><option value="true">Ligado</option></select></div>
+            <div class="field"><label>Desconto máximo acumulado (%)</label><input id="rfMax" type="number" min="1" max="100" placeholder="100"></div>
+          </div>
+          <button class="btn primary" onclick="saveRefSettings()">Guardar definições</button>
+        </div>
+        <div class="card"><h2>Registados</h2><div class="stat" id="rfReg">—</div></div>
+        <div class="card"><h2>Já pagaram</h2><div class="stat" id="rfPaid">—</div></div>
+        <div class="card"><h2>Dias dados</h2><div class="stat" id="rfDays">—</div></div>
+        <div class="card"><h2>Descontos abertos</h2><div class="stat" id="rfCred">—</div></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div class="row" style="flex:none"><h2 style="flex:1">Convites</h2><select id="rfStatus" onchange="loadRefs()" style="min-height:40px"><option value="">Todos</option><option value="registered">Registados</option><option value="paid">Pagaram</option></select><button class="btn" onclick="loadRefs()">Actualizar</button></div><div id="rfList" class="empty">—</div></div>
+    </section>
+
     <section class="panel" id="panel-security">
       <div class="grid">
         <div class="card wide">
@@ -441,7 +467,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
-    loadPlans();loadSettings();loadAi();loadApk();openFromHash();
+    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -553,9 +579,9 @@ function renderPlans(){
   const a=$('plansArea');
   if(!plans.length){a.className='empty';a.textContent=routesMissing?'Sem dados: servidor ainda sem rotas de planos.':'Ainda não há planos. Cria o primeiro com “Novo plano”.';return;}
   a.className='table-wrap';
-  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
+  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Convite</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
     +plans.map(p=>'<tr><td><b>'+esc(p.name||p.id)+'</b>'+(p.featured?' <span class="tag ready">Recomendado</span>':'')+(p.description?'<div class="muted" style="font-size:11px;margin-top:3px">'+esc(p.description)+'</div>':'')+'</td>'
-      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td>'
+      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td><td class="mono">'+esc(p.referralRewardType==='days'?'+'+p.referralRewardValue+' dias':p.referralRewardType==='percent'?p.referralRewardValue+'%':'—')+'</td>'
       +'<td><span class="tag '+(p.enabled===false?'wait':'ready')+'">'+(p.enabled===false?'Inactivo':'Activo')+'</span></td>'
       +'<td class="mono">'+esc(p.sortOrder??0)+'</td>'
       +'<td style="white-space:nowrap"><button class="btn mini" data-edit="'+esc(p.id)+'">Editar</button> <button class="btn mini danger" data-del="'+esc(p.id)+'">Remover</button></td></tr>').join('')
@@ -571,7 +597,7 @@ function openForm(id){
   $('formTitle').textContent=p?'Editar plano':'Novo plano';
   $('pName').value=p?.name||'';$('pDays').value=p?.days??'';
   $('pPrice').value=p&&p.priceCents!=null?(p.priceCents/100).toFixed(2):'';
-  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';$('pDevices').value=p?.maxDevices??'';
+  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';$('pDevices').value=p?.maxDevices??'';$('pRefType').value=p?.referralRewardType||'none';$('pRefValue').value=p?.referralRewardValue??'';
   $('pEnabled').value=String(p?p.enabled!==false:true);$('pFeatured').value=String(!!p?.featured);
   $('planForm').hidden=false;$('pName').focus();$('planForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -585,7 +611,9 @@ async function savePlan(){
   if(!Number.isSafeInteger(priceCents)||priceCents<=0||priceCents>1000000000){wait('Preço fora dos limites.');return;}
   const mdRaw=$('pDevices').value.trim(),maxDevices=mdRaw===''?null:Number(mdRaw);
   if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Máx. de aparelhos: número inteiro entre 1 e 50 (ou vazio para usar o padrão).');return;}
-  const body={maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
+  const rType=$('pRefType').value,rVal=Number($('pRefValue').value||0);
+  if(rType!=='none'&&(!Number.isInteger(rVal)||rVal<1||rVal>(rType==='percent'?100:365))){wait(rType==='percent'?'Recompensa: percentagem entre 1 e 100.':'Recompensa: dias entre 1 e 365.');return;}
+  const body={referralRewardType:rType,referralRewardValue:rType==='none'?0:rVal,maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
   const b=$('saveBtn');b.disabled=true;wait('A guardar…');
   try{
     const r=editingId?await adminFetch('/admin/plans/'+encodeURIComponent(editingId),'PATCH',body):await adminFetch('/admin/plans','POST',body);
@@ -655,6 +683,32 @@ async function loadAi(){
   }catch(e){
     $('aiNote').innerHTML=(e.status===401||e.status===404||e.status===405)?'<div class="notice">O servidor ainda não tem a rota <span class="mono">/admin/ai/usage</span>. Até ser publicada, o consumo só aparece nos logs do servidor.</div>':'<div class="notice">'+esc(e.message)+'</div>';
   }
+}
+/* ===== CONVITES (rotas: GET /admin/referrals, GET/PATCH /admin/settings) ===== */
+function refMissing(e){
+  if(e.status===401||e.status===404||e.status===405){$('refNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas de convites (<span class="mono">/admin/referrals</span>, definições de convite). Até serem publicadas esta área fica vazia.</div>';return true;}
+  return false;
+}
+async function loadRefSettings(){
+  try{const j=await adminFetch('/admin/settings'),st=j.settings||j;$('rfEnabled').value=String(!!st.referralEnabled);$('rfMax').value=st.referralMaxPercent??100;}catch(e){}
+}
+async function saveRefSettings(){
+  const max=Number($('rfMax').value||100);
+  if(!Number.isInteger(max)||max<1||max>100){wait('Desconto máximo: número entre 1 e 100.');return;}
+  wait('A guardar…');
+  try{await adminFetch('/admin/settings','PATCH',{referralEnabled:$('rfEnabled').value==='true',referralMaxPercent:max});wait('Definições de convites guardadas.');}
+  catch(e){wait(refMissing(e)?'O servidor ainda não tem as definições de convite.':'Falha: '+e.message);}
+}
+async function loadRefs(){
+  const st=$('rfStatus').value;
+  try{
+    const j=await adminFetch('/admin/referrals?limit=100'+(st?'&status='+encodeURIComponent(st):'')),t=j.totals||{};
+    $('refNote').innerHTML='';
+    $('rfReg').textContent=nf(t.registered);$('rfPaid').textContent=nf(t.paid);$('rfDays').textContent=nf(t.daysGranted);$('rfCred').textContent=nf(t.percentCreditsOpen);
+    const it=Array.isArray(j.items)?j.items:[];
+    $('rfList').className=it.length?'':'empty';
+    $('rfList').innerHTML=it.length?'<table><thead><tr><th>Convidante</th><th>Convidado</th><th>Estado</th><th>Recompensa</th><th>Pagou em</th></tr></thead><tbody>'+it.map(x=>{const r=x.reward||{};return '<tr><td class="mono">'+esc(x.inviterPhone)+'</td><td class="mono">'+esc(x.inviteePhone)+'</td><td>'+esc(x.status==='paid'?'Pagou':'Registado')+'</td><td>'+esc(x.status!=='paid'?'—':(r.type==='days'?'+'+r.value+' dias':r.type==='percent'?r.value+'%':'—')+(r.granted?'':' (por dar)'))+'</td><td class="mono">'+esc(String(x.paidAt||'—').slice(0,10))+'</td></tr>';}).join('')+'</tbody></table>':'Sem convites.';
+  }catch(e){if(!refMissing(e))$('refNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
 }
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();

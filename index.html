@@ -404,6 +404,10 @@ tbody tr:hover{background:var(--panel-2)}
       <label>Confirmar PIN</label>
       <input id="authConfirm" type="password" inputmode="numeric" maxlength="4">
     </div>
+    <div class="field" id="refField" hidden>
+      <label>Código de convite (opcional)</label>
+      <input id="authRef" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex.: ITA-7K2P9Q">
+    </div>
     <div class="field" id="adminKeyField" hidden>
       <label>Chave administrativa</label>
       <input id="adminKey" type="password" autocomplete="off" minlength="32" maxlength="200" placeholder="ITACHI_ADMIN_IMPORT_KEY">
@@ -461,6 +465,7 @@ tbody tr:hover{background:var(--panel-2)}
   <div class="sb-label">Comercial</div>
   <nav class="sb-nav">
     <button data-page="wallet"><span class="ico">₥</span> Carteiras</button>
+    <button data-page="referral"><span class="ico">✚</span> Convites</button>
     <button data-page="reports"><span class="ico">▥</span> Relatórios</button>
     <button data-page="assistant"><span class="ico">✦</span> Assistente IA</button>
     <button data-page="settings"><span class="ico">⚙</span> Conta e segurança</button>
@@ -807,6 +812,21 @@ tbody tr:hover{background:var(--panel-2)}
   <div class="portal-note">Receita, margem e lucro não são calculados a partir do saldo das carteiras.</div>
 </section>
 
+<section class="page" id="page-referral">
+  <div class="card">
+    <div class="card-title">Convida e ganha</div>
+    <div class="portal-hint" id="refRule">A consultar…</div>
+    <div class="field" style="margin-top:12px"><label>O teu código de convite</label>
+      <div style="display:flex;gap:8px"><input readonly id="refCode" class="mono" onclick="this.select()"><button class="btn" onclick="copyRef('refCode',this)">Copiar</button></div></div>
+    <div class="field"><label>O teu link de convite</label>
+      <div style="display:flex;gap:8px"><input readonly id="refLink" class="mono" onclick="this.select()"><button class="btn" onclick="copyRef('refLink',this)">Copiar</button></div></div>
+    <div class="portal-actions"><button class="btn primary" onclick="shareRef()">Partilhar no WhatsApp</button><button class="btn ghost" onclick="loadReferral()">Actualizar</button></div>
+  </div>
+  <div class="card"><div class="card-title">Resumo</div><div id="refTotals" class="portal-output">—</div></div>
+  <div class="card"><div class="card-title">Descontos disponíveis</div><div id="refCredits" class="portal-output">—</div></div>
+  <div class="card"><div class="card-title">Convidados</div><div id="refInvited" class="portal-output">—</div></div>
+</section>
+
 <section class="page" id="page-assistant">
   <div class="card">
     <div class="card-title">Assistente IA</div>
@@ -959,6 +979,37 @@ async function aiSend(){
     wait.textContent=/404|nao encontrada|not found/i.test(e.message||'')||e.status===404?'O assistente ainda não está disponível neste servidor.':(e.status===429?'Muitas perguntas seguidas. Espera um pouco e tenta de novo.':(e.status===503?'O assistente ainda não está configurado no servidor.':errorMessage(e)));
   }finally{aiBusy=false;$('aiBtn').disabled=false;$('aiInput').focus();}
 }
+/* ===== CONVITES (servidor: GET /app/referral) ===== */
+let refInfo=null;
+async function loadReferral(){
+  try{
+    const j=await api('/app/referral');refInfo=j;
+    const code=j.code||'';
+    $('refCode').value=code;$('refLink').value=code?location.origin+'/?ref='+encodeURIComponent(code):'';
+    $('refRule').textContent=j.enabled===false?'Partilha o teu código com amigos. De momento não há recompensas activas.':'Convida amigos. Quando o convidado fizer o primeiro pagamento, ganhas dias extra ou um desconto na tua próxima assinatura (depende do plano que ele pagar).';
+    const t=j.totals||{};
+    $('refTotals').innerHTML='<div class="device-meta" style="border:0;padding:0;margin:0"><div><span>Registados</span><b>'+safe(t.registered??0)+'</b></div><div><span>Já pagaram</span><b>'+safe(t.paid??0)+'</b></div><div><span>Dias ganhos</span><b>'+safe(t.daysEarned??0)+'</b></div><div><span>Desconto pendente</span><b>'+safe((t.percentPending??0)+'%')+'</b></div></div>';
+    const cr=Array.isArray(j.credits)?j.credits.filter(c=>!c.usedAt):[];
+    $('refCredits').innerHTML=cr.length?cr.map(c=>'<div style="padding:6px 0">'+safe(c.percent)+'% de desconto na próxima assinatura</div>').join('')+'<div class="portal-hint">É aplicado automaticamente ao escolheres um plano.</div>':'Sem descontos por agora.';
+    const inv=Array.isArray(j.invited)?j.invited:[];
+    $('refInvited').innerHTML=inv.length?'<div class="table-wrap"><table><thead><tr><th>Número</th><th>Estado</th><th>Recompensa</th></tr></thead><tbody>'+inv.map(x=>{
+      const r=x.reward||{};
+      const rw=x.status!=='paid'?'—':(r.type==='days'?'+'+r.value+' dias':r.type==='percent'?r.value+'% desconto':'—');
+      return '<tr><td class="mono">'+safe(x.phone||'—')+'</td><td>'+(x.status==='paid'?'<span class="status ok">Pagou</span>':'<span class="status wait">Registado</span>')+'</td><td>'+safe(rw)+'</td></tr>';
+    }).join('')+'</tbody></table></div>':'Ainda ninguém usou o teu código.';
+  }catch(e){
+    $('refRule').textContent=(e.status===404||/nao encontrada|not found/i.test(e.message||''))?'O sistema de convites ainda não está disponível neste servidor.':errorMessage(e);
+  }
+}
+async function copyRef(id,btn){
+  const el=$(id),v=el.value||'';if(!v)return;
+  try{await navigator.clipboard.writeText(v);}catch(_){el.select();try{document.execCommand('copy');}catch(__){}}
+  const t=btn.textContent;btn.textContent='Copiado ✓';setTimeout(()=>{btn.textContent=t;},1500);
+}
+function shareRef(){
+  const link=$('refLink').value;if(!link){toast('O teu código ainda não está disponível.');return;}
+  window.open('https://wa.me/?text='+encodeURIComponent('Usa o ITACHI BOT PRO para vender megas no WhatsApp. Cria a tua conta com o meu convite: '+link),'_blank','noopener,noreferrer');
+}
 function forgotPin(){
   const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/[^0-9]/g,'').slice(-9):'';
   const t='Olá, esqueci o PIN do ITACHI BOT PRO'+(n?' (número '+n+')':'')+'. Preciso de redefinir.';
@@ -971,6 +1022,7 @@ function setAuthMode(mode){
   $('phoneField').hidden=isAdmin;
   $('pinField').hidden=isAdmin;
   $('confirmField').hidden=!isReg;
+  $('refField').hidden=!isReg;
   $('adminKeyField').hidden=!isAdmin;
   $('switchLogin').hidden=!isLogin;
   $('switchRegister').hidden=!isReg;
@@ -1037,9 +1089,10 @@ $('authForm').addEventListener('submit',async ev=>{
   b.disabled=true;b.textContent='A contactar o servidor…';
   try{
     const payload={numero:phone,pin,dispositivo:browserDeviceId(),aparelho:'Portal Web ITACHI'};
+    if(authMode==='register'){const rf=($('authRef').value||'').trim();if(rf)payload.referral=rf;}
     const j=await api('/api/v4/auth/'+(authMode==='login'?'login':'register'),'POST',payload);
     if(!j.token){
-      if(authMode==='register'){setAuthMode('login');$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.';return;}
+      if(authMode==='register'){setAuthMode('login');try{sessionStorage.removeItem('itachi_ref');}catch{}$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.'+(j.referral&&j.referral.ok?' Convite aplicado.':'');return;}
       throw Error('O servidor não devolveu sessão.');
     }
     token=j.token;
@@ -1082,7 +1135,7 @@ function navigate(page){
   currentPage=page;
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===el));
   document.querySelectorAll('.sb-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA'})[page]||page;
+  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA',referral:'Convites'})[page]||page;
   toggleSidebar(false);
   window.scrollTo(0,0);
   refreshCurrent();
@@ -1091,7 +1144,7 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount,assistant:aiInit})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount,assistant:aiInit,referral:loadReferral})[currentPage]?.();
 }
 
 const sub0Inactive=d=>d&&d.subscription&&d.subscription.active===false;
@@ -1842,8 +1895,8 @@ async function loadPayInfo(){
   el.innerHTML='<div class="portal-hint">A consultar…</div>';
   const names={mpesa:'M-Pesa',emola:'e-Mola'};
   const res=await Promise.all(['mpesa','emola'].map(p=>api('/app/subscription/checkout','POST',{provider:p,planId:subPlan.id}).then(j=>({p,j}),e=>({p,e}))));
-  const price=res.find(r=>r.j)?.j.plan?.priceCents??subPlan.priceCents;
-  let h='<div class="portal-note"><b>Como pagar</b><br>Transfere o valor exacto <b class="mono">'+safe(money(price))+'</b> para um dos números abaixo:</div><div style="display:grid;gap:10px;margin-top:10px">';
+  const first=res.find(r=>r.j)?.j||{},disc=first.discount||{},price=disc.finalCents??first.plan?.priceCents??subPlan.priceCents;
+  let h='<div class="portal-note"><b>Como pagar</b><br>Transfere o valor exacto <b class="mono">'+safe(money(price))+'</b> para um dos números abaixo:'+(disc.percent>0?'<br>Desconto de convite <b>'+safe(disc.percent)+'%</b> aplicado (de '+safe(money(disc.originalCents))+').':'')+'</div><div style="display:grid;gap:10px;margin-top:10px">';
   for(const r of res){
     const sel=r.p===provider;
     h+='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;border:1px solid '+(sel?'var(--gold)':'var(--border)')+';background:var(--panel-2)">'
@@ -1978,6 +2031,17 @@ async function changePin(){
 }
 
 setAuthMode('login');
+// Link de convite: https://.../?ref=CODIGO abre o registo com o codigo preenchido
+(function(){
+  let r='';
+  try{r=new URLSearchParams(location.search).get('ref')||sessionStorage.getItem('itachi_ref')||'';}catch{}
+  r=String(r).replace(/[^A-Za-z0-9-]/g,'').toUpperCase().slice(0,20);
+  if(r.length>=3){
+    try{sessionStorage.setItem('itachi_ref',r);}catch{}
+    setAuthMode('register');$('authRef').value=r;
+    $('authError').style.color='var(--mint)';$('authError').textContent='Foste convidado! Cria a tua conta com o código '+r+'.';
+  }
+})();
 // Actualiza sozinho a cada 60 s as páginas de operação (só com o separador visível)
 setInterval(()=>{if(token&&!document.hidden&&['dashboard','orders','unknown','devices'].includes(currentPage))refreshCurrent();},60000);
 </script>
