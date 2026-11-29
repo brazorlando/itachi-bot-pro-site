@@ -130,6 +130,7 @@ tr:last-child td{border-bottom:0}
   <nav>
     <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
     <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
+    <button data-panel="sales" data-title="Vendas e carteiras"><span class="ico">▥</span> Vendas</button>
     <button data-panel="merchants" data-title="Comerciantes"><span class="ico">☷</span> Comerciantes</button>
     <button data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
     <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
@@ -394,6 +395,21 @@ tr:last-child td{border-bottom:0}
       <div class="card" style="margin-top:16px"><h2>Por comerciante (maior gasto primeiro)</h2><div id="aiMerch" class="empty">—</div></div>
     </section>
 
+    <!-- ===== VENDAS ===== -->
+    <section class="panel" id="panel-sales">
+      <div class="page-head"><div><div class="eyebrow">Negócio</div><h1>Vendas e carteiras</h1><p>Saldo total das carteiras dos clientes de todos os comerciantes, vendas totais e o ranking de quem mais vendeu.</p></div>
+        <div class="row" style="flex:none"><select id="slDays" onchange="loadSales()" style="min-height:40px"><option value="1">Hoje</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="0">Tudo</option></select><button class="btn" onclick="loadSales()">Actualizar</button></div></div>
+      <div id="slNote"></div>
+      <div class="grid">
+        <div class="card"><h2>Saldo das carteiras</h2><div class="stat" id="slWallet">—</div><p id="slWalletD" style="color:var(--muted);font-size:11.5px;margin:0">Todos os comerciantes</p></div>
+        <div class="card"><h2>Valor vendido</h2><div class="stat" id="slValue">—</div><p id="slToday" style="color:var(--muted);font-size:11.5px;margin:0">No período</p></div>
+        <div class="card"><h2>Vendas</h2><div class="stat" id="slOrders">—</div><p id="slOrdersD" style="color:var(--muted);font-size:11.5px;margin:0">Pedidos concluídos</p></div>
+        <div class="card"><h2>Megas vendidos</h2><div class="stat" id="slMb">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">No período</p></div>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Vendas por dia</h2><div id="slDaily" class="empty">—</div></div>
+      <div class="card" style="margin-top:16px"><h2>Ranking de comerciantes</h2><div id="slRank" class="empty">—</div></div>
+    </section>
+
     <!-- ===== COMERCIANTES ===== -->
     <section class="panel" id="panel-merchants">
       <div class="page-head"><div><div class="eyebrow">Contas</div><h1>Comerciantes</h1><p>Todos os comerciantes registados. Pesquisa pelo número ou filtra pelo estado da assinatura; clica numa linha para ver os detalhes e agir.</p></div></div>
@@ -493,7 +509,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
-    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadApk();openFromHash();
+    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadSales();loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -803,6 +819,30 @@ async function mcAct(kind,phone){
     wait('Feito para '+phone+'.');await openMerchant(phone);
   }catch(e){wait('Falha: '+e.message);}
 }
+/* ===== VENDAS (rota: GET /admin/sales?days=&limit=) ===== */
+function mbFmt(mb){mb=Number(mb||0);return mb>=1048576?(mb/1048576).toFixed(2)+' TB':mb>=1024?(mb/1024).toFixed(1)+' GB':nf(mb)+' MB';}
+async function loadSales(){
+  try{
+    const j=await adminFetch('/admin/sales?limit=10&days='+encodeURIComponent($('slDays').value)),w=j.wallets||{},sl=j.sales||{},td=sl.today||{};
+    $('slNote').innerHTML='';
+    $('slWallet').textContent=money(w.totalCents);
+    $('slWalletD').textContent=nf(w.accounts)+' carteiras com saldo · '+nf(w.merchantsWithBalance)+' comerciantes';
+    $('slValue').textContent=money(sl.valueCents);
+    $('slToday').textContent='Hoje: '+money(td.valueCents)+' · '+nf(td.orders)+' vendas';
+    $('slOrders').textContent=nf(sl.orders);
+    $('slOrdersD').textContent=(sl.failed?nf(sl.failed)+' falhadas':'0 falhadas')+(sl.unknown?' · '+nf(sl.unknown)+' incertas':'');
+    $('slMb').textContent=mbFmt(sl.mb);
+    const d=Array.isArray(j.byDay)?j.byDay:[],max=Math.max(1,...d.map(x=>x.orders||0));
+    $('slDaily').className=d.length?'':'empty';
+    $('slDaily').innerHTML=d.length?d.slice(-31).map(x=>'<div style="display:grid;grid-template-columns:80px 1fr 170px;gap:10px;align-items:center;font-size:12px;margin:5px 0"><span class="mono">'+esc(String(x.date).slice(5,10))+'</span><div style="background:rgba(255,255,255,.07);border-radius:6px;height:10px"><div style="width:'+Math.round((x.orders||0)/max*100)+'%;height:10px;border-radius:6px;background:var(--gold)"></div></div><span class="mono">'+nf(x.orders)+' · '+esc(money(x.valueCents))+'</span></div>').join(''):'Sem vendas neste período.';
+    const r=Array.isArray(j.ranking)?j.ranking:[];
+    $('slRank').className=r.length?'':'empty';
+    $('slRank').innerHTML=r.length?'<table><thead><tr><th>#</th><th>Comerciante</th><th>Vendas</th><th>Megas</th><th>Valor</th><th>Quota</th></tr></thead><tbody>'+r.map(x=>{const p=Math.round((x.share||0)*100);return '<tr style="cursor:pointer" data-phone="'+esc(x.phone)+'" onclick="slOpen(this.dataset.phone)"><td class="mono">'+esc(x.rank)+'</td><td class="mono">'+esc(x.phone)+'</td><td class="mono">'+esc(nf(x.orders))+'</td><td class="mono">'+esc(mbFmt(x.mb))+'</td><td class="mono">'+esc(money(x.valueCents))+'</td><td><div style="display:flex;align-items:center;gap:8px"><div style="background:rgba(255,255,255,.07);border-radius:6px;height:8px;width:70px"><div style="width:'+p+'%;height:8px;border-radius:6px;background:var(--gold)"></div></div><span class="mono">'+p+'%</span></div></td></tr>';}).join('')+'</tbody></table>':'Sem vendas neste período.';
+  }catch(e){
+    $('slNote').innerHTML=(e.status===401||e.status===404||e.status===405)?'<div class="notice">O servidor ainda não tem a rota <span class="mono">/admin/sales</span>. Até ser publicada esta área fica vazia.</div>':'<div class="notice">'+esc(e.message)+'</div>';
+  }
+}
+function slOpen(phone){const b=document.querySelector('[data-panel="merchants"]');if(b)b.click();openMerchant(phone);}
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
   if(!/^8d{8}$/.test(phone)){wait('Número inválido (9 dígitos).');return;}
