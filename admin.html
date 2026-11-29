@@ -707,8 +707,14 @@ async function loadRefs(){
     $('rfReg').textContent=nf(t.registered);$('rfPaid').textContent=nf(t.paid);$('rfDays').textContent=nf(t.daysGranted);$('rfCred').textContent=nf(t.percentCreditsOpen);
     const it=Array.isArray(j.items)?j.items:[];
     $('rfList').className=it.length?'':'empty';
-    $('rfList').innerHTML=it.length?'<table><thead><tr><th>Convidante</th><th>Convidado</th><th>Estado</th><th>Recompensa</th><th>Pagou em</th></tr></thead><tbody>'+it.map(x=>{const r=x.reward||{};return '<tr><td class="mono">'+esc(x.inviterPhone)+'</td><td class="mono">'+esc(x.inviteePhone)+'</td><td>'+esc(x.status==='paid'?'Pagou':'Registado')+'</td><td>'+esc(x.status!=='paid'?'—':(r.type==='days'?'+'+r.value+' dias':r.type==='percent'?r.value+'%':'—')+(r.granted?'':' (por dar)'))+'</td><td class="mono">'+esc(String(x.paidAt||'—').slice(0,10))+'</td></tr>';}).join('')+'</tbody></table>':'Sem convites.';
+    $('rfList').innerHTML=it.length?'<table><thead><tr><th>Convidante</th><th>Convidado</th><th>Estado</th><th>Recompensa</th><th>Pagou em</th><th></th></tr></thead><tbody>'+it.map(x=>{const r=x.reward||{};return '<tr><td class="mono">'+esc(x.inviterPhone)+'</td><td class="mono">'+esc(x.inviteePhone)+'</td><td>'+esc(x.status==='paid'?'Pagou':'Registado')+'</td><td>'+esc(x.status!=='paid'?'—':(r.type==='days'?'+'+r.value+' dias':r.type==='percent'?r.value+'%':'—')+(r.granted?'':' (por dar)'))+'</td><td class="mono">'+esc(String(x.paidAt||'—').slice(0,10))+'</td><td>'+(x.revokedAt?'<span class="tag">Anulado</span>':(x.status==='paid'&&x.reward&&x.reward.granted&&x.id?'<button class="btn" data-rid="'+esc(x.id)+'" onclick="revokeRef(this.dataset.rid)">Anular</button>':''))+'</td></tr>';}).join('')+'</tbody></table>':'Sem convites.';
   }catch(e){if(!refMissing(e))$('refNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+}
+async function revokeRef(id){
+  if(!id||!confirm('Anular esta recompensa? Os dias dados são retirados, ou o desconto é cancelado (se ainda não foi usado).'))return;
+  wait('A anular…');
+  try{await adminFetch('/admin/referrals/'+encodeURIComponent(id)+'/revoke','POST',{});wait('Recompensa anulada.');await loadRefs();}
+  catch(e){wait(e.status===409?'Não dá para anular: o desconto já foi usado.':'Falha: '+e.message);}
 }
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
