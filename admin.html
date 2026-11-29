@@ -130,6 +130,7 @@ tr:last-child td{border-bottom:0}
   <nav>
     <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
     <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
+    <button data-panel="merchants" data-title="Comerciantes"><span class="ico">☷</span> Comerciantes</button>
     <button data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
     <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
     <button data-panel="limits" data-title="Limites de aparelhos"><span class="ico">▤</span> Limites</button>
@@ -393,6 +394,31 @@ tr:last-child td{border-bottom:0}
       <div class="card" style="margin-top:16px"><h2>Por comerciante (maior gasto primeiro)</h2><div id="aiMerch" class="empty">—</div></div>
     </section>
 
+    <!-- ===== COMERCIANTES ===== -->
+    <section class="panel" id="panel-merchants">
+      <div class="page-head"><div><div class="eyebrow">Contas</div><h1>Comerciantes</h1><p>Todos os comerciantes registados. Pesquisa pelo número ou filtra pelo estado da assinatura; clica numa linha para ver os detalhes e agir.</p></div></div>
+      <div id="mcNote"></div>
+      <div class="grid">
+        <div class="card"><h2>Total</h2><div class="stat" id="mcTotal">—</div></div>
+        <div class="card"><h2>Com assinatura</h2><div class="stat" id="mcActive">—</div></div>
+        <div class="card"><h2>Expirados</h2><div class="stat" id="mcExpired">—</div></div>
+        <div class="card"><h2>Sem verificar</h2><div class="stat" id="mcUnver">—</div></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="two">
+          <div class="field"><label>Número (parte)</label><input id="mcQ" inputmode="numeric" maxlength="12" placeholder="Ex.: 84123" autocomplete="off" onkeydown="if(event.key==='Enter')loadMerchants(true)"></div>
+          <div class="field"><label>Estado</label><select id="mcStatus" onchange="loadMerchants(true)"><option value="all">Todos</option><option value="active">Com assinatura activa</option><option value="expired">Expirados</option><option value="none">Nunca assinaram</option><option value="unverified">Sem verificar</option></select></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>Ordenar por</label><select id="mcSort" onchange="loadMerchants(true)"><option value="created">Mais recentes</option><option value="expires">A expirar primeiro</option><option value="orders">Mais pedidos</option></select></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" onclick="loadMerchants(true)">Procurar</button></div>
+        </div>
+        <div id="mcList" class="empty">—</div>
+        <div class="row" style="flex:none;margin-top:10px"><span id="mcCount" style="color:var(--muted);font-size:12px"></span><button class="btn" id="mcMore" onclick="loadMerchants(false)" hidden>Carregar mais</button></div>
+      </div>
+      <div class="card" id="mcDetail" style="margin-top:16px" hidden></div>
+    </section>
+
     <!-- ===== CONVITES ===== -->
     <section class="panel" id="panel-refs">
       <div class="page-head"><div><div class="eyebrow">Crescimento</div><h1>Convites e recompensas</h1><p>Quem convida ganha quando o convidado faz o primeiro pagamento. O tipo e o tamanho da recompensa definem-se <b>por plano</b> (separador Planos → campo Recompensa de convite).</p></div></div>
@@ -467,7 +493,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
-    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadApk();openFromHash();
+    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -715,6 +741,67 @@ async function revokeRef(id){
   wait('A anular…');
   try{await adminFetch('/admin/referrals/'+encodeURIComponent(id)+'/revoke','POST',{});wait('Recompensa anulada.');await loadRefs();}
   catch(e){wait(e.status===409?'Não dá para anular: o desconto já foi usado.':'Falha: '+e.message);}
+}
+/* ===== COMERCIANTES (rotas: GET /admin/merchants, GET /admin/accounts/:phone) ===== */
+let mcItems=[],mcOffset=0,mcTotalCount=0;
+const mcDate=t=>{const d=new Date(t);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('pt-MZ',{day:'2-digit',month:'2-digit',year:'2-digit'});};
+function mcMissing(e){
+  if(e.status===401||e.status===404||e.status===405){$('mcNote').innerHTML='<div class="notice">O servidor ainda não tem a rota <span class="mono">/admin/merchants</span>. Até ser publicada esta lista fica vazia.</div>';return true;}
+  return false;
+}
+function mcSub(m){
+  const sb=m.subscription||{};
+  if(sb.active)return '<span class="tag ready">'+esc(sb.daysLeft!=null?sb.daysLeft+' dias':'activa')+'</span>';
+  return '<span class="tag">'+esc(sb.expiresAt?'Expirada':'Sem assinatura')+'</span>';
+}
+async function loadMerchants(reset){
+  if(reset){mcOffset=0;mcItems=[];}
+  const q=($('mcQ').value||'').replace(/[^0-9]/g,'');
+  try{
+    const j=await adminFetch('/admin/merchants?limit=50&offset='+mcOffset+'&status='+encodeURIComponent($('mcStatus').value)+'&sort='+encodeURIComponent($('mcSort').value)+(q?'&q='+encodeURIComponent(q):'')),t=j.totals||{};
+    $('mcNote').innerHTML='';
+    $('mcTotal').textContent=nf(t.merchants??j.total);$('mcActive').textContent=nf(t.active);$('mcExpired').textContent=nf(t.expired);$('mcUnver').textContent=nf(t.unverified);
+    const it=Array.isArray(j.items)?j.items:[];
+    mcItems=mcItems.concat(it);mcOffset=mcItems.length;mcTotalCount=Number(j.total??mcItems.length);
+    $('mcList').className=mcItems.length?'':'empty';
+    $('mcList').innerHTML=mcItems.length?'<table><thead><tr><th>Número</th><th>Assinatura</th><th>Plano</th><th>Aparelhos</th><th>Pedidos</th><th>Último pedido</th><th>Registo</th></tr></thead><tbody>'
+      +mcItems.map(m=>{const d=m.devices||{},o=m.orders||{};return '<tr style="cursor:pointer" data-phone="'+esc(m.phone)+'" onclick="openMerchant(this.dataset.phone)"><td class="mono">'+esc(m.phone)+(m.verified===false?' <span class="tag">sem verificar</span>':'')+'</td><td>'+mcSub(m)+'</td><td>'+esc(m.planName||m.planId||'—')+'</td><td class="mono">'+esc((d.active??'—')+'/'+(d.max??'—'))+'</td><td class="mono">'+esc(nf(o.total))+'</td><td class="mono">'+esc(mcDate(m.lastOrderAt))+'</td><td class="mono">'+esc(mcDate(m.createdAt))+'</td></tr>';}).join('')+'</tbody></table>':'Nenhum comerciante encontrado.';
+    $('mcCount').textContent=mcItems.length?'A mostrar '+mcItems.length+' de '+mcTotalCount:'';
+    $('mcMore').hidden=mcItems.length>=mcTotalCount;
+  }catch(e){if(!mcMissing(e))$('mcNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+}
+async function openMerchant(phone){
+  const box=$('mcDetail');box.hidden=false;box.innerHTML='<div class="empty">A consultar '+esc(phone)+'…</div>';box.scrollIntoView({behavior:'smooth',block:'start'});
+  try{
+    const j=await adminFetch('/admin/accounts/'+encodeURIComponent(phone)),a=j.account||j;
+    const sb=a.subscription||{},d=a.devices||{},o=a.orders||{},rf=a.referral||null;
+    let h='<div class="row" style="flex:none"><h2 style="flex:1">'+esc(a.phone||phone)+'</h2><button class="btn" onclick="$(\'mcDetail\').hidden=true">Fechar</button></div>'
+      +'<div class="log" style="margin:10px 0;min-height:0">'+esc([
+        'Verificada: '+(a.verified?'sim':'não'),
+        'Registo: '+mcDate(a.createdAt)+'   Último login: '+mcDate(a.lastLoginAt),
+        'Assinatura: '+(sb.active?'activa até '+mcDate(sb.expiresAt):(sb.expiresAt?'expirada em '+mcDate(sb.expiresAt):'nunca assinou'))+(a.planId?'  (plano '+a.planId+')':''),
+        'Aparelhos: '+(d.active??'—')+' activos de '+(d.total??'—')+' · limite '+(d.max??'—')+(a.deviceLimitOverride!=null?' (excepção da conta)':''),
+        'Pedidos: '+nf(o.total)+' · concluídos '+nf(o.completed)+' · falhados '+nf(o.failed)+' · incertos '+nf(o.unknown),
+        rf?'Convite: código '+(rf.code||'—')+' · convidou '+nf(rf.invited)+' ('+nf(rf.paid)+' pagaram)'+(rf.invitedBy?' · veio de '+rf.invitedBy:''):''
+      ].filter(Boolean).join('\n'))+'</div>'
+      +'<div class="row" style="flex:none;flex-wrap:wrap;gap:8px"><button class="btn" data-p="'+esc(phone)+'" onclick="mcAct(\'verify\',this.dataset.p)">Verificar número</button><button class="btn" data-p="'+esc(phone)+'" onclick="mcAct(\'days\',this.dataset.p)">Activar dias</button><button class="btn" data-p="'+esc(phone)+'" onclick="mcAct(\'limit\',this.dataset.p)">Limite de aparelhos</button><button class="btn" data-p="'+esc(phone)+'" onclick="mcAct(\'pin\',this.dataset.p)">Redefinir PIN</button></div>';
+    const dl=Array.isArray(a.deviceList)?a.deviceList:[];
+    if(dl.length)h+='<h2 style="margin-top:16px">Aparelhos</h2><table><thead><tr><th>Nome</th><th>Estado</th><th>Visto</th></tr></thead><tbody>'+dl.map(x=>'<tr><td>'+esc(x.label||x.id)+'</td><td>'+esc(x.enabled===false?'Desactivado':x.approved===false?'Por aprovar':x.online?'Online':'Offline')+'</td><td class="mono">'+esc(mcDate(x.heartbeatAt))+'</td></tr>').join('')+'</tbody></table>';
+    const ro=Array.isArray(a.recentOrders)?a.recentOrders:[];
+    if(ro.length)h+='<h2 style="margin-top:16px">Últimos pedidos</h2><table><thead><tr><th>Data</th><th>Número</th><th>MB</th><th>Estado</th></tr></thead><tbody>'+ro.map(x=>'<tr><td class="mono">'+esc(mcDate(x.at))+'</td><td class="mono">'+esc(x.number)+'</td><td class="mono">'+esc(x.mb)+'</td><td>'+esc(x.status)+'</td></tr>').join('')+'</tbody></table>';
+    const py=Array.isArray(a.payments)?a.payments:[];
+    if(py.length)h+='<h2 style="margin-top:16px">Pagamentos</h2><table><thead><tr><th>Data</th><th>Fornecedor</th><th>Referência</th><th>Valor</th></tr></thead><tbody>'+py.map(x=>'<tr><td class="mono">'+esc(mcDate(x.at))+'</td><td>'+esc(x.provider)+'</td><td class="mono">'+esc(x.reference)+'</td><td class="mono">'+esc(money(x.amountCents))+'</td></tr>').join('')+'</tbody></table>';
+    box.innerHTML=h;
+  }catch(e){box.innerHTML='<div class="notice">'+esc(mcMissing(e)?'O servidor não devolveu os detalhes desta conta.':e.message)+'</div>';}
+}
+async function mcAct(kind,phone){
+  try{
+    if(kind==='verify'){if(!confirm('Marcar '+phone+' como verificado?'))return;await adminFetch('/admin/accounts/verify','POST',{phone});}
+    else if(kind==='days'){const v=Number(prompt('Quantos dias activar para '+phone+'? (1–365)'));if(!Number.isInteger(v)||v<1||v>365){wait('Dias: número inteiro entre 1 e 365.');return;}await adminFetch('/admin/subscriptions/activate','POST',{phone,days:v});}
+    else if(kind==='limit'){const r=prompt('Limite de aparelhos para '+phone+' (1–50, vazio = usar o do plano):');if(r===null)return;const v=r.trim()===''?null:Number(r);if(v!==null&&(!Number.isInteger(v)||v<1||v>50)){wait('Limite: 1 a 50, ou vazio.');return;}await adminFetch('/admin/accounts/device-limit','POST',{phone,maxDevices:v});}
+    else if(kind==='pin'){const v=(prompt('Novo PIN de 4 dígitos para '+phone+':')||'').trim();if(!v)return;if(!/^[0-9]{4}$/.test(v)||new Set(v).size===1){wait('PIN: 4 dígitos e não trivial.');return;}if(!confirm('Redefinir o PIN de '+phone+'? As sessões dele terminam.'))return;await adminFetch('/admin/accounts/reset-pin','POST',{phone,newPin:v});}
+    wait('Feito para '+phone+'.');await openMerchant(phone);
+  }catch(e){wait('Falha: '+e.message);}
 }
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
