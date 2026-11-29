@@ -108,6 +108,17 @@ body.authed .hd-title{display:block}
   body.authed .shell{margin-left:0}
   body.authed .menu-btn{display:grid}
 }
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800;padding:12px 14px;border-bottom:1px solid var(--border);background:#0e1118}
+td{padding:12px 14px;font-size:12.5px;border-bottom:1px solid #1a1e2a;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--panel)}
+.empty{padding:38px 18px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+.mini{padding:6px 10px;font-size:11px;border-radius:8px}
+.price{font-family:'JetBrains Mono',monospace;font-weight:600}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.page-head h1{font-size:26px;margin-bottom:4px}
+.page-head p{color:var(--muted);font-size:13px;max-width:620px}
 </style></head><body>
 
 <div class="side-overlay" id="sideOverlay" onclick="toggleSide(false)"></div>
@@ -117,9 +128,12 @@ body.authed .hd-title{display:block}
   <nav>
     <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
     <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
+    <button data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
+    <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
+    <button data-panel="limits" data-title="Limites de aparelhos"><span class="ico">▤</span> Limites</button>
+    <button data-panel="apk" data-title="APK"><span class="ico">⬇</span> APK</button>
     <button data-panel="actions" data-title="Acções"><span class="ico">⚙</span> Acções</button>
-    <button data-panel="security" data-title="Segurança"><span class="ico">◇</span> Segurança</button>
-    <a class="sb-link" href="/planos-admin"><span class="ico">◇</span> Planos</a>
+    <button data-panel="security" data-title="Segurança"><span class="ico">◉</span> Segurança</button>
   </nav>
   <div class="sb-bottom">
     <a class="sb-link" href="/"><span class="ico">←</span> Portal</a>
@@ -172,7 +186,7 @@ body.authed .hd-title{display:block}
         <div class="card"><h2>Assinaturas</h2><div class="stat" id="metricSubs">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Activas agora</p></div>
         <div class="card"><h2>Pedidos</h2><div class="stat" id="metricOrders">—</div><p id="metricOrdersDetail" style="color:var(--muted);font-size:11.5px;margin:0">Total</p></div>
         <div class="card"><h2>Aparelhos</h2><div class="stat" id="metricDevTotal">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Registados</p></div>
-        <div class="card"><h2>Planos</h2><div class="stat" id="metricPlans">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Disponíveis · <a href="/planos-admin" style="color:var(--gold)">gerir</a></p></div>
+        <div class="card"><h2>Planos</h2><div class="stat" id="metricPlans">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Disponíveis · <a href="#plans" style="color:var(--gold)" onclick="document.querySelector('[data-panel=plans]').click();return false">gerir</a></p></div>
         <div class="card wide">
           <h2>Administração de contas</h2>
           <p>Consultar e gerir comerciantes, verificar contas e activar subscrições. Todas as acções dependem do backend e ficam registadas no servidor.</p>
@@ -206,6 +220,117 @@ body.authed .hd-title{display:block}
           <h2>Sync status</h2>
           <p>Última sincronização legacy.</p>
           <button class="btn" onclick="syncStatus()">Consultar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PLANOS ===== -->
+    <section class="panel" id="panel-plans">
+      <div class="page-head">
+        <div><div class="eyebrow">Catálogo de planos</div><h1>Planos de assinatura</h1><p>Os planos que os comerciantes vêem na página Assinatura. Podes adicionar, editar e remover.</p></div>
+        <div class="row" style="flex:none"><button class="btn" onclick="loadPlans()">↻ Actualizar</button><button class="btn primary" onclick="openForm()">＋ Novo plano</button></div>
+      </div>
+      <div id="plansNote"></div>
+
+      <div class="card" id="planForm" hidden style="margin-bottom:16px">
+        <h2 id="formTitle">Novo plano</h2>
+        <div class="two">
+          <div class="field"><label>Nome</label><input id="pName" maxlength="60" autocomplete="off" placeholder="Ex.: Mensal"></div>
+          <div class="field"><label>Duração (dias)</label><input id="pDays" type="number" min="1" max="365" placeholder="30"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>Preço (MT)</label><input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="500,00"></div>
+          <div class="field"><label>Ordem de apresentação</label><input id="pOrder" type="number" min="0" max="999" value="0"></div>
+        </div>
+        <div class="field"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Ex.: Melhor preço para começar"></div>
+        <div class="field"><label>Máx. de aparelhos por conta (vazio = usar o padrão)</label><input id="pDevices" type="number" min="1" max="50" placeholder="Ex.: 5"></div>
+        <div class="two">
+          <div class="field"><label>Estado</label><select id="pEnabled"><option value="true">Activo (visível aos comerciantes)</option><option value="false">Inactivo (escondido)</option></select></div>
+          <div class="field"><label>Destaque</label><select id="pFeatured"><option value="false">Normal</option><option value="true">Recomendado</option></select></div>
+        </div>
+        <div class="row" style="flex:none">
+          <button class="btn primary" id="saveBtn" onclick="savePlan()">Guardar</button>
+          <button class="btn ghost" onclick="closeForm()">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px"><div id="plansArea" class="empty">A consultar…</div></div>
+    </section>
+
+    <!-- ===== PAGAMENTOS ===== -->
+    <section class="panel" id="panel-payments">
+      <div class="page-head"><div><div class="eyebrow">Pagamentos</div><h1>Pagamentos verificados</h1><p>Regista um pagamento de subscrição confirmado por ti. O comerciante depois envia a referência na página Assinatura e a conta é activada.</p></div></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Registar pagamento de subscrição</h2>
+          <p>O valor tem de ser igual ao preço do plano escolhido pelo comerciante.</p>
+          <div class="two">
+            <div class="field"><label>Método</label><select id="payProv"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></div>
+            <div class="field"><label>Referência</label><input id="payRef" autocomplete="off" maxlength="80" placeholder="ABC1D2EF3G" style="text-transform:uppercase"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label>Valor (MT)</label><input id="payAmount" inputmode="decimal" autocomplete="off" placeholder="500,00"></div>
+            <div class="field"><label>Número do comerciante</label><input id="payPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+          </div>
+          <button class="btn primary" onclick="registerPayment()">Registar</button>
+        </div>
+      </div>
+    </section>
+
+        <!-- ===== LIMITES DE APARELHOS ===== -->
+    <section class="panel" id="panel-limits">
+      <div class="page-head"><div><div class="eyebrow">Aparelhos</div><h1>Limites de aparelhos</h1><p>Quantos aparelhos (APK e sessões) cada conta pode ter. Ordem de prioridade: <b>excepção da conta</b> → <b>limite do plano</b> → <b>padrão geral</b>. Um aparelho removido liberta logo o lugar.</p></div></div>
+      <div id="limitsNote"></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Padrão geral</h2>
+          <p>Vale para contas cujo plano não define limite próprio.</p>
+          <div class="field"><label>Máx. de aparelhos por conta</label><input id="gLimit" type="number" min="1" max="50" placeholder="5"></div>
+          <button class="btn primary" onclick="saveGlobalLimit()">Guardar padrão</button>
+        </div>
+        <div class="card wide">
+          <h2>Excepção para uma conta</h2>
+          <p>Define um limite só para este comerciante. Deixa vazio para voltar ao limite do plano.</p>
+          <div class="two">
+            <div class="field"><label>Número</label><input id="lmPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+            <div class="field"><label>Limite (vazio = sem excepção)</label><input id="lmValue" type="number" min="1" max="50"></div>
+          </div>
+          <div class="row" style="flex:none"><button class="btn" onclick="lookupAccount()">Consultar conta</button><button class="btn primary" onclick="saveAccountLimit()">Guardar excepção</button></div>
+          <div id="lmInfo" class="log" style="margin-top:12px;min-height:60px">Consulta uma conta para ver os aparelhos usados.</div>
+        </div>
+      </div>
+    </section>
+
+        <!-- ===== APK ===== -->
+    <section class="panel" id="panel-apk">
+      <div class="page-head"><div><div class="eyebrow">Aplicação Android</div><h1>APK para os comerciantes</h1><p>O APK que colocares aqui fica disponível no ícone <b>⬇</b> do portal e no ecrã de login. Podes enviar o ficheiro ou usar um link externo.</p></div></div>
+      <div id="apkNote"></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>APK publicado</h2>
+          <div id="apkCurrent" class="log" style="margin-bottom:12px">A consultar…</div>
+          <div class="row" style="flex:none"><button class="btn" onclick="loadApk()">↻ Actualizar</button><button class="btn danger" onclick="removeApk()">Remover APK</button></div>
+        </div>
+        <div class="card wide">
+          <h2>Enviar ficheiro APK</h2>
+          <p>O ficheiro é enviado em partes de 3 MB e verificado com SHA-256. Limite: 200 MB.</p>
+          <div class="field"><label>Ficheiro (.apk)</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive"></div>
+          <div class="two">
+            <div class="field"><label>Versão</label><input id="apkVersion" maxlength="30" autocomplete="off" placeholder="Ex.: 5.2.1"></div>
+            <div class="field"><label>Notas (opcional)</label><input id="apkNotes" maxlength="300" autocomplete="off" placeholder="O que mudou"></div>
+          </div>
+          <button class="btn primary" id="apkUploadBtn" onclick="uploadApk()">Enviar e publicar</button>
+          <div id="apkProgress" style="display:none;margin-top:12px"><div style="height:8px;border-radius:6px;background:var(--bg-elev);overflow:hidden"><div id="apkBar" style="height:100%;width:0;background:var(--mint);transition:width .2s"></div></div><div id="apkProgressText" class="muted" style="font-size:11.5px;margin-top:6px"></div></div>
+        </div>
+        <div class="card wide">
+          <h2>Ou usar um link de download</h2>
+          <p>Se o APK está noutro serviço (GitHub, Drive, Mega…), cola o link directo. O portal abre esse link.</p>
+          <div class="field"><label>Link directo</label><input id="apkUrl" type="url" maxlength="500" autocomplete="off" placeholder="https://…"></div>
+          <div class="two">
+            <div class="field"><label>Versão</label><input id="apkLinkVersion" maxlength="30" autocomplete="off" placeholder="Ex.: 5.2.1"></div>
+            <div class="field"><label>Notas (opcional)</label><input id="apkLinkNotes" maxlength="300" autocomplete="off"></div>
+          </div>
+          <button class="btn primary" onclick="saveApkLink()">Guardar link</button>
         </div>
       </div>
     </section>
@@ -288,6 +413,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
+    loadPlans();loadSettings();loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -373,6 +499,197 @@ async function activateSubscription(){
   catch(e){wait('Falha: '+e.message);}
 }
 function adminLogout(){clearAdminKey();location.href='/';}
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>Number.isFinite(Number(c))?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(c)/100)+' MT':'—';
+const phoneNorm=v=>String(v).replace(/\D/g,'').replace(/^258/,'');
+let plans=[],editingId=null,routesMissing=false;
+function openFromHash(){const h=(location.hash||'').replace('#','');if(!h)return;const b=document.querySelector('[data-panel="'+h+'"]');if(b)b.click();}
+/* ===== PLANOS (rotas novas: GET/POST /admin/plans, PATCH/DELETE /admin/plans/:id) ===== */
+async function loadPlans(){
+  $('plansArea').className='empty';$('plansArea').textContent='A consultar…';
+  try{
+    const j=await adminFetch('/admin/plans');
+    plans=(Array.isArray(j.plans)?j.plans:[]).slice().sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)||(a.days||0)-(b.days||0));
+    routesMissing=false;$('plansNote').innerHTML='';
+  }catch(e){
+    plans=[];
+    if(e.status===401||e.status===404){
+      routesMissing=true;
+      $('plansNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas de planos (<span class="mono">/admin/plans</span>). Até serem publicadas, o servidor usa um único plano definido em <span class="mono">ITACHI_PLAN_PRICE_CENTS</span> e <span class="mono">ITACHI_PLAN_DAYS</span>. Esta página fica pronta a funcionar assim que o servidor for actualizado.</div>';
+    }else{$('plansArea').textContent=e.message;return;}
+  }
+  renderPlans();
+}
+function renderPlans(){
+  const a=$('plansArea');
+  if(!plans.length){a.className='empty';a.textContent=routesMissing?'Sem dados: servidor ainda sem rotas de planos.':'Ainda não há planos. Cria o primeiro com “Novo plano”.';return;}
+  a.className='table-wrap';
+  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
+    +plans.map(p=>'<tr><td><b>'+esc(p.name||p.id)+'</b>'+(p.featured?' <span class="tag ready">Recomendado</span>':'')+(p.description?'<div class="muted" style="font-size:11px;margin-top:3px">'+esc(p.description)+'</div>':'')+'</td>'
+      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td>'
+      +'<td><span class="tag '+(p.enabled===false?'wait':'ready')+'">'+(p.enabled===false?'Inactivo':'Activo')+'</span></td>'
+      +'<td class="mono">'+esc(p.sortOrder??0)+'</td>'
+      +'<td style="white-space:nowrap"><button class="btn mini" data-edit="'+esc(p.id)+'">Editar</button> <button class="btn mini danger" data-del="'+esc(p.id)+'">Remover</button></td></tr>').join('')
+    +'</tbody></table>';
+}
+document.addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]');if(ed){openForm(ed.dataset.edit);return;}
+  const dl=e.target.closest('[data-del]');if(dl)removePlan(dl.dataset.del);
+});
+function openForm(id){
+  editingId=id||null;
+  const p=id?plans.find(x=>String(x.id)===String(id)):null;
+  $('formTitle').textContent=p?'Editar plano':'Novo plano';
+  $('pName').value=p?.name||'';$('pDays').value=p?.days??'';
+  $('pPrice').value=p&&p.priceCents!=null?(p.priceCents/100).toFixed(2):'';
+  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';$('pDevices').value=p?.maxDevices??'';
+  $('pEnabled').value=String(p?p.enabled!==false:true);$('pFeatured').value=String(!!p?.featured);
+  $('planForm').hidden=false;$('pName').focus();$('planForm').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function closeForm(){$('planForm').hidden=true;editingId=null;}
+async function savePlan(){
+  const name=$('pName').value.trim(),days=Number($('pDays').value),raw=$('pPrice').value.replace(',','.').trim();
+  if(name.length<2){wait('Indica o nome do plano (mín. 2 caracteres).');return;}
+  if(!Number.isInteger(days)||days<1||days>365){wait('Duração entre 1 e 365 dias (número inteiro).');return;}
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){wait('Preço inválido. Exemplo: 500,00');return;}
+  const priceCents=Math.round(Number(raw)*100);
+  if(!Number.isSafeInteger(priceCents)||priceCents<=0||priceCents>1000000000){wait('Preço fora dos limites.');return;}
+  const mdRaw=$('pDevices').value.trim(),maxDevices=mdRaw===''?null:Number(mdRaw);
+  if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Máx. de aparelhos: número inteiro entre 1 e 50 (ou vazio para usar o padrão).');return;}
+  const body={maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
+  const b=$('saveBtn');b.disabled=true;wait('A guardar…');
+  try{
+    const r=editingId?await adminFetch('/admin/plans/'+encodeURIComponent(editingId),'PATCH',body):await adminFetch('/admin/plans','POST',body);
+    wait((editingId?'Plano actualizado: ':'Plano criado: ')+name);closeForm();await loadPlans();
+  }catch(e){wait(e.status===401||e.status===404?'O servidor ainda não tem as rotas de planos.':'Falha: '+e.message);}
+  finally{b.disabled=false;}
+}
+async function removePlan(id){
+  const p=plans.find(x=>String(x.id)===String(id));
+  if(!confirm('Remover o plano "'+(p?.name||id)+'"? Subscrições já activas não são afectadas. Se só queres escondê-lo, usa Editar → Inactivo.'))return;
+  wait('A remover…');
+  try{await adminFetch('/admin/plans/'+encodeURIComponent(id),'DELETE');wait('Plano removido.');await loadPlans();}
+  catch(e){wait('Falha: '+e.message);}
+}
+
+async function registerPayment(){
+  const provider=$('payProv').value,reference=$('payRef').value.trim().toUpperCase().replace(/\.$/,''),raw=$('payAmount').value.replace(',','.').trim(),phone=phoneNorm($('payPhone').value);
+  if(!/^[A-Z0-9.]{5,80}$/.test(reference)){wait('Referência inválida (letras e números, mín. 5).');return;}
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){wait('Valor inválido. Exemplo: 500,00');return;}
+  if(!/^8\d{8}$/.test(phone)){wait('Número do comerciante inválido.');return;}
+  const amountCents=Math.round(Number(raw)*100);
+  if(!confirm('Registar '+money(amountCents)+' ('+provider+' '+reference+') para '+phone+'?'))return;
+  wait('A registar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/payments/verified','POST',{provider,reference,amountCents,phone,purpose:'subscription'})));}
+  catch(e){wait('Falha: '+e.message);}
+}
+
+/* ===== LIMITES (rotas novas: GET/PATCH /admin/settings, GET /admin/accounts/:phone, POST /admin/accounts/device-limit) ===== */
+function limitsMissing(e){
+  if(e.status===401||e.status===404){$('limitsNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas de limites (<span class="mono">/admin/settings</span>, <span class="mono">/admin/accounts</span>). Até serem publicadas, o limite é fixo (5 aparelhos).</div>';return true;}
+  return false;
+}
+async function loadSettings(){
+  try{
+    const j=await adminFetch('/admin/settings'),st=j.settings||j;
+    $('gLimit').value=st.maxDevices??'';$('limitsNote').innerHTML='';
+  }catch(e){limitsMissing(e);}
+}
+async function saveGlobalLimit(){
+  const v=Number($('gLimit').value);
+  if(!Number.isInteger(v)||v<1||v>50){wait('Padrão: número inteiro entre 1 e 50.');return;}
+  if(!confirm('Definir o padrão para '+v+' aparelho(s) por conta?'))return;
+  wait('A guardar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/settings','PATCH',{maxDevices:v})));}
+  catch(e){wait(limitsMissing(e)?'O servidor ainda não tem a rota /admin/settings.':'Falha: '+e.message);}
+}
+async function lookupAccount(){
+  const phone=phoneNorm($('lmPhone').value);
+  if(!/^8\d{8}$/.test(phone)){$('lmInfo').textContent='Número inválido (9 dígitos).';return;}
+  $('lmInfo').textContent='A consultar…';
+  try{
+    const j=await adminFetch('/admin/accounts/'+encodeURIComponent(phone)),a=j.account||j,d=a.devices||{};
+    $('lmInfo').textContent=['Número: '+(a.phone||phone),'Verificada: '+(a.verified?'sim':'não'),'Assinatura: '+(a.subscription?.active?'activa até '+String(a.subscription.expiresAt||'').slice(0,10):'inactiva'),
+      'Aparelhos: '+(d.active??'—')+' activos de '+(d.total??'—')+' · limite efectivo '+(d.max??'—'),'Excepção da conta: '+(a.deviceLimitOverride??'nenhuma')].join('\n');
+    $('lmValue').value=a.deviceLimitOverride??'';
+  }catch(e){$('lmInfo').textContent=limitsMissing(e)?'O servidor ainda não tem a rota /admin/accounts.':e.message;}
+}
+async function saveAccountLimit(){
+  const phone=phoneNorm($('lmPhone').value),raw=$('lmValue').value.trim(),maxDevices=raw===''?null:Number(raw);
+  if(!/^8\d{8}$/.test(phone)){wait('Número inválido (9 dígitos).');return;}
+  if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Limite: número inteiro entre 1 e 50 (ou vazio).');return;}
+  if(!confirm(maxDevices===null?'Remover a excepção de '+phone+'?':'Definir '+maxDevices+' aparelho(s) para '+phone+'?'))return;
+  wait('A guardar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/accounts/device-limit','POST',{phone,maxDevices})));await lookupAccount();}
+  catch(e){wait(limitsMissing(e)?'O servidor ainda não tem a rota /admin/accounts/device-limit.':'Falha: '+e.message);}
+}
+
+/* ===== APK (rotas novas: GET/PUT/DELETE /admin/apk, POST /admin/apk/upload em partes) ===== */
+function apkMissing(e){
+  if(e.status===401||e.status===404||e.status===405){$('apkNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas do APK (<span class="mono">/admin/apk</span>). Esta área fica pronta a funcionar quando o servidor for actualizado.</div>';return true;}
+  return false;
+}
+const fmtSize=b=>!Number.isFinite(Number(b))?'—':Number(b)>=1048576?(Number(b)/1048576).toFixed(1)+' MB':Math.ceil(Number(b)/1024)+' KB';
+function renderApk(x){
+  const el=$('apkCurrent');
+  if(!x||x.available===false||(!x.url&&!x.size)){el.textContent='Ainda não há APK publicado.';return;}
+  el.textContent=['Versão: '+(x.version||'—'),'Origem: '+(x.source==='link'||x.url?'link externo':'ficheiro enviado'),(x.url?'Link: '+x.url:'Tamanho: '+fmtSize(x.size)),(x.sha256?'SHA-256: '+x.sha256:''),'Actualizado: '+(x.updatedAt?String(x.updatedAt).replace('T',' ').slice(0,16):'—'),(x.notes?'Notas: '+x.notes:'')].filter(Boolean).join('\n');
+}
+async function loadApk(){
+  try{const j=await adminFetch('/admin/apk');renderApk(j.apk||j);$('apkNote').innerHTML='';}
+  catch(e){if(!apkMissing(e))$('apkCurrent').textContent=e.message;}
+}
+async function saveApkLink(){
+  const url=$('apkUrl').value.trim();
+  if(!/^https:\/\/[^\s]+$/i.test(url)){wait('O link tem de começar por https:// e não ter espaços.');return;}
+  wait('A guardar…');
+  try{await adminFetch('/admin/apk','PUT',{url,version:$('apkLinkVersion').value.trim(),notes:$('apkLinkNotes').value.trim()});wait('Link do APK guardado.');await loadApk();}
+  catch(e){wait(apkMissing(e)?'O servidor ainda não tem a rota /admin/apk.':'Falha: '+e.message);}
+}
+async function removeApk(){
+  if(!confirm('Remover o APK publicado? O ícone de download deixa de funcionar até publicares outro.'))return;
+  wait('A remover…');
+  try{await adminFetch('/admin/apk','DELETE');wait('APK removido.');await loadApk();}
+  catch(e){wait('Falha: '+e.message);}
+}
+async function uploadApk(){
+  const f=$('apkFile').files[0],version=$('apkVersion').value.trim(),notes=$('apkNotes').value.trim();
+  if(!f){wait('Escolhe o ficheiro .apk.');return;}
+  if(!/\.apk$/i.test(f.name)){wait('O ficheiro tem de terminar em .apk.');return;}
+  if(f.size<100000||f.size>200*1048576){wait('Tamanho inválido (entre 100 KB e 200 MB).');return;}
+  if(!version){wait('Indica a versão (ex.: 5.2.1).');return;}
+  if(!confirm('Publicar '+f.name+' ('+fmtSize(f.size)+') como versão '+version+'? Substitui o APK actual.'))return;
+  const b=$('apkUploadBtn'),bar=$('apkBar'),txt=$('apkProgressText');
+  b.disabled=true;$('apkProgress').style.display='block';bar.style.width='0';txt.textContent='A calcular SHA-256…';
+  try{
+    const buf=await f.arrayBuffer();
+    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const CH=3*1048576,total=Math.ceil(f.size/CH),uploadId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)).replace(/[^a-zA-Z0-9-]/g,'');
+    let last=null;
+    for(let i=0;i<total;i++){
+      const part=new Blob([buf.slice(i*CH,Math.min(f.size,(i+1)*CH))]);
+      let q='?uploadId='+uploadId+'&index='+i+'&total='+total+'&name='+encodeURIComponent(f.name);
+      if(i===total-1)q+='&size='+f.size+'&sha256='+hash+'&version='+encodeURIComponent(version)+'&notes='+encodeURIComponent(notes);
+      let ok=false,err=null;
+      for(let t=0;t<3&&!ok;t++){
+        try{
+          const r=await fetch(API+'/admin/apk/upload'+q,{method:'POST',headers:{'x-admin-key':adminKey(),'Content-Type':'application/octet-stream','Accept':'application/json'},body:part,cache:'no-store'});
+          const tx=await r.text();let j;try{j=JSON.parse(tx);}catch{throw Object.assign(new Error('Resposta inválida (HTTP '+r.status+').'),{status:r.status});}
+          if(!r.ok)throw Object.assign(new Error(j.error||j.message||'Falha (HTTP '+r.status+').'),{status:r.status});
+          last=j;ok=true;
+        }catch(e){err=e;if(e.status&&e.status<500&&e.status!==408)break;}
+      }
+      if(!ok)throw err;
+      bar.style.width=Math.round(100*(i+1)/total)+'%';txt.textContent='Parte '+(i+1)+' de '+total;
+    }
+    txt.textContent='Concluído.';wait('APK publicado: versão '+version+' ('+fmtSize(f.size)+').');
+    $('apkFile').value='';await loadApk();
+  }catch(e){
+    txt.textContent='Falhou.';
+    wait(apkMissing(e)?'O servidor ainda não tem a rota /admin/apk/upload.':'Falha no envio: '+e.message);
+  }finally{b.disabled=false;}
+}
 
 function toggleSide(force){
   const sd=$('adminSide'),ov=$('sideOverlay');
