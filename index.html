@@ -1086,7 +1086,7 @@ async function loadAiCmds(){
       const ST={executado:['ok','Executado'],resposta:['wait','Resposta'],confirmar:['wait','À espera de confirmação'],cancelado:['fail','Cancelado pelo admin']}[it.status]||['wait',it.status||'—'];
       const grp=String(it.chat||'').split('@')[0];
       return '<details class="card" style="padding:14px 18px;margin-bottom:10px"><summary style="cursor:pointer;list-style:none">'
-        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span class="mono" style="color:var(--muted);font-size:11px">'+safe(trWhen(it.createdAt))+' · grupo …'+safe(grp.slice(-6))+' · admin '+safe(it.sender||'—')+'</span><span class="status '+(done?'ok':'wait')+'">'+(done?'Executado':'Resposta')+'</span></div>'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span class="mono" style="color:var(--muted);font-size:11px">'+safe(trWhen(it.createdAt))+' · grupo …'+safe(grp.slice(-6))+' · admin '+safe(it.sender||'—')+'</span><span class="status '+ST[0]+'">'+safe(ST[1])+'</span></div>'
         +'<div style="margin-top:8px"><b>Admin:</b> '+safe(it.text||'')+'</div>'
         +'<div style="margin-top:4px;color:var(--text-soft)"><b>IA:</b> '+safe(it.reply||'—')+'</div>'
         +(cmds.length?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+cmds.map(c=>'<span class="mono status wait" style="font-size:11px">'+safe(c)+'</span>').join('')+'</div>':'')
