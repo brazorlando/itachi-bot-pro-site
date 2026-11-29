@@ -892,14 +892,9 @@ async function resetUssd(){
   try{usRender(await adminFetch('/admin/ussd-flows/reset','POST',{}));}catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
 }
 async function resetUssdOne(k){
-  if(!confirm('Repor este fluxo? Vai buscar o padrão do servidor.'))return;
-  try{
-    const d=await adminFetch('/admin/ussd-flows'),cur=d.flows||{};
-    await adminFetch('/admin/ussd-flows/reset','POST',{});
-    const def=await adminFetch('/admin/ussd-flows'),f={};
-    Object.keys(cur).forEach(t=>{if(t!==k)f[t]=cur[t];});
-    usRender(Object.keys(f).length?await adminFetch('/admin/ussd-flows','PUT',{flows:f}):def);
-  }catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+  if(!confirm('Repor este fluxo para o padrão?'))return;
+  try{usRender(await adminFetch('/admin/ussd-flows/reset?type='+encodeURIComponent(k),'POST',{type:k}));}
+  catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
 }
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();
