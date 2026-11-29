@@ -835,7 +835,7 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="portal-hint">Cada transferência feita pelo APK, passo a passo. Quando o menu USSD não bate com as regras, a IA decide onde carregar ou o que escrever, e fica registado aqui.</div>
     <div class="portal-form" style="margin-top:12px">
       <label class="portal-field">Estado<select id="trStatus" onchange="loadTransfers()"><option value="">Todos</option><option value="active">Em curso</option><option value="completed">Concluídas</option><option value="failed">Falhadas</option><option value="unknown">Incertas</option></select></label>
-      <label class="portal-field">Número<input id="trQ" inputmode="numeric" maxlength="12" placeholder="Parte do número" onkeydown="if(event.key==='Enter')loadTransfers()"></label>
+      <label class="portal-field">Número<input id="trQ" name="itachi-log-search" type="search" autocomplete="off" inputmode="numeric" maxlength="12" value="" placeholder="Parte do número (vazio = todos)" onkeydown="if(event.key==='Enter')loadTransfers()"></label>
     </div>
     <div class="portal-actions"><button class="btn primary" onclick="loadTransfers()">Procurar</button></div>
   </div>
@@ -1185,6 +1185,7 @@ $('authForm').addEventListener('submit',async ev=>{
       throw Error('O servidor não devolveu sessão.');
     }
     token=j.token;
+    try{localStorage.setItem('itachi_session',JSON.stringify({t:token,p:phone}));}catch{}
     document.body.classList.add('logged');
     $('merchantPhone').textContent=phone;
     $('authPin').value='';$('authConfirm').value='';
@@ -1200,6 +1201,7 @@ $('authForm').addEventListener('submit',async ev=>{
 
 function logout(){
   if(token){const t0=token;fetch(API+'/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+t0,'Content-Type':'application/json'},body:'{}'}).catch(()=>{});}
+  try{localStorage.removeItem('itachi_session');sessionStorage.removeItem('itachi_page');}catch{}
   token='';dashboard=null;ordersCache=[];aiMsgs=[];if($('aiLog'))$('aiLog').innerHTML='';
   hidePairingCard();closeResolve();try{localStorage.removeItem('itachi_recent_jids');}catch{}
   document.body.classList.remove('logged');
@@ -1224,6 +1226,7 @@ function navigate(page){
   if(page!=='transfers')clearTimeout(trTimer);
   if(page!==currentPage)prevPage=currentPage;
   currentPage=page;
+  try{if(token)sessionStorage.setItem('itachi_page',page);}catch{}
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===el));
   document.querySelectorAll('.sb-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA',referral:'Convites',transfers:'Logs de transferências',aicmds:'Comandos IA'})[page]||page;
@@ -2135,6 +2138,18 @@ setAuthMode('login');
 })();
 // Actualiza sozinho a cada 60 s as páginas de operação (só com o separador visível)
 setInterval(()=>{if(token&&!document.hidden&&['dashboard','orders','unknown','devices'].includes(currentPage))refreshCurrent();},60000);
+// Mantém a sessão ao actualizar a página (token guardado até terminares a sessão ou expirar)
+(async function restoreSession(){
+  if(authMode!=='login')return;
+  let st=null;try{st=JSON.parse(localStorage.getItem('itachi_session')||'null');}catch{}
+  if(!st||!st.t)return;
+  token=String(st.t);
+  document.body.classList.add('logged');
+  $('merchantPhone').textContent=st.p||'Sessão activa';
+  let pg='';try{pg=sessionStorage.getItem('itachi_page')||'';}catch{}
+  if(pg&&$('page-'+pg)&&pg!=='dashboard')navigate(pg);
+  try{await loadDashboard();}catch{}
+})();
 </script>
 </body>
 </html>
