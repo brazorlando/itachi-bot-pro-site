@@ -78,19 +78,68 @@ header{border-bottom:1px solid var(--border);padding:16px 24px;display:flex;just
 
 #adminContent[hidden],#locked[hidden]{display:none}
 .footer{margin-top:24px;color:var(--muted);font-size:11px;text-align:center}
+/* ===== Sidebar clássico ===== */
+.side{position:fixed;inset:0 auto 0 0;width:248px;z-index:30;background:linear-gradient(180deg,#0d1018,#0a0c13);border-right:1px solid var(--border);padding:20px 14px;display:none;flex-direction:column;overflow-y:auto;transition:transform .25s}
+body.authed .side{display:flex}
+.side .sb-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 18px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.side .sb-brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--gold),#e89b3c);display:grid;place-items:center;color:#1a1205;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+.side .sb-brand .name{font-family:'Fraunces',serif;font-weight:600;font-size:15px}
+.side .sb-brand .name b{color:var(--gold)}
+.side .sb-brand .sub{font-size:9px;color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-weight:800;margin-top:2px}
+.side .sb-label{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#556179;padding:18px 10px 8px}
+.side nav{display:grid;gap:3px}
+.side nav button,.side .sb-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--text-soft);text-align:left;border:1px solid transparent;transition:.14s;text-decoration:none;width:100%}
+.side nav button:hover,.side .sb-link:hover{background:var(--panel);color:var(--text)}
+.side nav button.selected{background:linear-gradient(90deg,var(--gold-soft),transparent 60%);color:var(--gold);border-color:#f8b96233}
+.side .ico{width:18px;text-align:center;font-size:14px;opacity:.85}
+.side .sb-bottom{margin-top:auto;padding-top:18px;display:grid;gap:4px}
+.menu-btn{display:none;width:36px;height:36px;border-radius:9px;border:1px solid var(--border);background:var(--panel);place-items:center}
+.hd-title{display:none;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+body.authed header{padding-left:284px}
+body.authed .shell{margin-left:248px;max-width:none}
+body.authed .hd-brand{display:none}
+body.authed .hd-title{display:block}
+.side-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25}
+@media(max-width:860px){
+  .side{transform:translateX(-100%);width:268px}
+  .side.open{transform:none;box-shadow:20px 0 50px rgba(0,0,0,.6)}
+  .side-overlay.show{display:block}
+  body.authed header{padding-left:16px}
+  body.authed .shell{margin-left:0}
+  body.authed .menu-btn{display:grid}
+}
 </style></head><body>
 
+<div class="side-overlay" id="sideOverlay" onclick="toggleSide(false)"></div>
+<aside class="side" id="adminSide">
+  <div class="sb-brand"><div class="mark">I</div><div><div class="name">ITACHI <b>ADMIN</b></div><div class="sub">Proprietário</div></div></div>
+  <div class="sb-label">Administração</div>
+  <nav>
+    <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
+    <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
+    <button data-panel="actions" data-title="Acções"><span class="ico">⚙</span> Acções</button>
+    <button data-panel="security" data-title="Segurança"><span class="ico">◇</span> Segurança</button>
+  </nav>
+  <div class="sb-bottom">
+    <a class="sb-link" href="/"><span class="ico">←</span> Portal</a>
+    <button class="sb-link" onclick="adminLogout()"><span class="ico">⏻</span> Terminar sessão</button>
+  </div>
+</aside>
+
 <header>
-  <div class="hd-brand">
-    <div class="mark">I</div>
-    <div>
-      <div class="name">ITACHI <b>ADMIN</b></div>
-      <div class="sub">Proprietário</div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="menu-btn" onclick="toggleSide()" aria-label="Menu">☰</button>
+    <div class="hd-brand">
+      <div class="mark">I</div>
+      <div>
+        <div class="name">ITACHI <b>ADMIN</b></div>
+        <div class="sub">Proprietário</div>
+      </div>
     </div>
+    <div class="hd-title" id="hdTitle">Visão geral</div>
   </div>
   <div class="hd-actions">
     <a class="btn ghost" href="/">← Portal</a>
-    <button class="btn ghost" onclick="adminLogout()">Terminar sessão</button>
   </div>
 </header>
 
@@ -111,13 +160,6 @@ header{border-bottom:1px solid var(--border);padding:16px 24px;display:flex;just
       <span class="tag ready">Proprietário autorizado</span>
       <h1 style="margin-top:14px">Centro de administração</h1>
       <p>Diagnóstico em tempo real, importação legacy e operações de conta. Nenhuma chave é exposta no browser.</p>
-    </div>
-
-    <div class="menu">
-      <button class="selected" data-panel="overview">Visão geral</button>
-      <button data-panel="server">Servidor</button>
-      <button data-panel="actions">Acções</button>
-      <button data-panel="security">Segurança</button>
     </div>
 
     <section class="panel active" id="panel-overview">
@@ -238,13 +280,13 @@ async function verifyOwner(){
   try{
     await adminFetch('/admin/diagnostics');
     $('locked').hidden=true;
-    $('adminContent').hidden=false;
+    $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
     $('locked').hidden=false;
-    $('adminContent').hidden=true;
+    $('adminContent').hidden=true;document.body.classList.remove('authed');
     $('lockedStatus').textContent=e.message;
   }
 }
@@ -315,9 +357,16 @@ async function activateSubscription(){
 }
 function adminLogout(){clearAdminKey();location.href='/';}
 
+function toggleSide(force){
+  const sd=$('adminSide'),ov=$('sideOverlay');
+  const open=typeof force==='boolean'?force:!sd.classList.contains('open');
+  sd.classList.toggle('open',open);ov.classList.toggle('show',open);
+}
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+b.dataset.panel));
   document.querySelectorAll('[data-panel]').forEach(x=>x.classList.toggle('selected',x===b));
+  $('hdTitle').textContent=b.dataset.title||'';
+  toggleSide(false);window.scrollTo(0,0);
 }));
 
 verifyOwner();
