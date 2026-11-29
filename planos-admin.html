@@ -1,0 +1,413 @@
+<!doctype html><html lang="pt-MZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ITACHI BOT PRO · Planos</title><meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d12;--bg-elev:#10131b;--panel:#14161f;--panel-2:#1b1f2b;--border:#242a3b;--border-strong:#353c52;--text:#eef2fb;--text-soft:#c8cfe0;--muted:#7e88a3;--gold:#f8b962;--gold-soft:#f8b9621a;--blue:#6aa3ff;--blue-soft:#6aa3ff1a;--mint:#4ed9a4;--mint-soft:#4ed9a41a;--violet:#a98bff;--violet-soft:#a98bff1a;--rose:#ff7a8a;--rose-soft:#ff7a8a1a;--amber:#ffb454;--amber-soft:#ffb4541a;--shadow:0 20px 60px rgba(0,0,0,.5);--radius:16px;--radius-sm:11px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Manrope',ui-sans-serif,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 15% 10%,rgba(248,185,98,.07),transparent 42%),radial-gradient(circle at 85% 55%,rgba(169,139,255,.06),transparent 42%)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+input,select,textarea{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;outline:0;width:100%;color:var(--text);transition:.18s}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(248,185,98,.1)}
+h1,h2,h3{font-family:'Fraunces',serif;font-weight:500;letter-spacing:-.02em}
+.muted{color:var(--muted)}
+.mono{font-family:'JetBrains Mono',monospace}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+
+header{border-bottom:1px solid var(--border);padding:16px 24px;display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;background:rgba(11,13,18,.85);backdrop-filter:blur(16px);position:sticky;top:0;z-index:10}
+.hd-brand{display:flex;align-items:center;gap:11px}
+.hd-brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--gold),#e89b3c);display:grid;place-items:center;color:#1a1205;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+.hd-brand .name{font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+.hd-brand .name b{color:var(--gold);font-weight:600}
+.hd-brand .sub{font-size:10px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-top:1px}
+.hd-actions{display:flex;align-items:center;gap:10px}
+
+.shell{max-width:1240px;margin:0 auto;padding:26px;position:relative;z-index:1}
+.card{background:linear-gradient(160deg,var(--panel),#11141d);border:1px solid var(--border);border-radius:var(--radius);padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.card + .card{margin-top:16px}
+
+.btn{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 15px;background:var(--panel-2);color:var(--text);font-size:12.5px;font-weight:700;transition:.18s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{transform:translateY(-1px);border-color:var(--border-strong)}
+.btn.primary{background:linear-gradient(135deg,var(--gold),#e09538);border-color:transparent;color:#1a1205;box-shadow:0 8px 22px rgba(248,185,98,.25)}
+.btn.ghost{background:transparent}
+.btn.danger{background:var(--rose-soft);border-color:var(--rose);color:var(--rose)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.banner{background:linear-gradient(135deg,rgba(248,185,98,.08),rgba(169,139,255,.05));border:1px solid var(--border-strong);padding:24px;border-radius:20px;margin-bottom:22px}
+.banner .eyebrow{margin-bottom:6px}
+.banner h1{font-size:28px;margin-bottom:6px}
+.banner p{color:var(--muted);font-size:13px;max-width:620px}
+
+.menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;padding:5px;background:var(--bg-elev);border:1px solid var(--border);border-radius:13px;width:fit-content}
+.menu button{padding:9px 14px;border-radius:9px;font-size:12px;font-weight:700;color:var(--muted);transition:.18s}
+.menu button.selected{background:var(--panel-2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+.panel{display:none}.panel.active{display:block;animation:fadein .25s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card.wide{grid-column:span 2}
+@media(max-width:870px){.grid{grid-template-columns:1fr 1fr}.card.wide{grid-column:span 2}}
+@media(max-width:580px){.grid{grid-template-columns:1fr}.card.wide{grid-column:span 1}.shell{padding:16px}.banner h1{font-size:22px}}
+
+.card h2{font-family:'Fraunces',serif;font-size:17px;margin-bottom:8px;font-weight:600}
+.card h2 + p{color:var(--muted);font-size:12.5px;margin-bottom:14px;line-height:1.55}
+.stat{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:600;letter-spacing:-.02em;margin:8px 0 4px}
+
+.tag{display:inline-block;padding:4px 10px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;border:1px solid}
+.tag.ready{color:var(--mint);border-color:#4ed9a433;background:var(--mint-soft)}
+.tag.wait{color:var(--amber);border-color:#ffb45433;background:var(--amber-soft)}
+.tag.fail{color:var(--rose);border-color:#ff7a8a33;background:var(--rose-soft)}
+
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+
+.notice{padding:12px 14px;background:var(--gold-soft);border:1px solid #f8b96233;border-radius:11px;color:#f2d9ad;margin-bottom:16px;font-size:12.5px;line-height:1.55}
+.log{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text-soft);background:#0a0d14;padding:13px;border-radius:11px;border:1px solid var(--border);min-height:90px;max-height:420px;overflow-y:auto}
+
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row > *{flex:1;min-width:140px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:580px){.two{grid-template-columns:1fr}}
+
+#locked{max-width:520px;margin:12vh auto}
+#locked h2{font-family:'Fraunces',serif;font-size:22px;margin-bottom:10px}
+#locked p{font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6}
+#locked .notice{margin-bottom:16px}
+
+#adminContent[hidden],#locked[hidden]{display:none}
+.footer{margin-top:24px;color:var(--muted);font-size:11px;text-align:center}
+/* ===== Sidebar clássico ===== */
+.side{position:fixed;inset:0 auto 0 0;width:248px;z-index:30;background:linear-gradient(180deg,#0d1018,#0a0c13);border-right:1px solid var(--border);padding:20px 14px;display:none;flex-direction:column;overflow-y:auto;transition:transform .25s}
+body.authed .side{display:flex}
+.side .sb-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 18px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.side .sb-brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--gold),#e89b3c);display:grid;place-items:center;color:#1a1205;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+.side .sb-brand .name{font-family:'Fraunces',serif;font-weight:600;font-size:15px}
+.side .sb-brand .name b{color:var(--gold)}
+.side .sb-brand .sub{font-size:9px;color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-weight:800;margin-top:2px}
+.side .sb-label{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#556179;padding:18px 10px 8px}
+.side nav{display:grid;gap:3px}
+.side nav button,.side .sb-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--text-soft);text-align:left;border:1px solid transparent;transition:.14s;text-decoration:none;width:100%}
+.side nav button:hover,.side .sb-link:hover{background:var(--panel);color:var(--text)}
+.side nav button.selected{background:linear-gradient(90deg,var(--gold-soft),transparent 60%);color:var(--gold);border-color:#f8b96233}
+.side .ico{width:18px;text-align:center;font-size:14px;opacity:.85}
+.side .sb-bottom{margin-top:auto;padding-top:18px;display:grid;gap:4px}
+.menu-btn{display:none;width:36px;height:36px;border-radius:9px;border:1px solid var(--border);background:var(--panel);place-items:center}
+.hd-title{display:none;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+body.authed header{padding-left:284px}
+body.authed .shell{margin-left:248px;max-width:none}
+body.authed .hd-brand{display:none}
+body.authed .hd-title{display:block}
+.side-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25}
+@media(max-width:860px){
+  .side{transform:translateX(-100%);width:268px}
+  .side.open{transform:none;box-shadow:20px 0 50px rgba(0,0,0,.6)}
+  .side-overlay.show{display:block}
+  body.authed header{padding-left:16px}
+  body.authed .shell{margin-left:0}
+  body.authed .menu-btn{display:grid}
+}
+</style>
+<style>
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800;padding:12px 14px;border-bottom:1px solid var(--border);background:#0e1118}
+td{padding:12px 14px;font-size:12.5px;border-bottom:1px solid #1a1e2a;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--panel)}
+.empty{padding:38px 18px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+.mini{padding:6px 10px;font-size:11px;border-radius:8px}
+.price{font-family:'JetBrains Mono',monospace;font-weight:600}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.page-head h1{font-size:26px;margin-bottom:4px}
+.page-head p{color:var(--muted);font-size:13px;max-width:620px}
+</style>
+</head><body>
+
+<div class="side-overlay" id="sideOverlay" onclick="toggleSide(false)"></div>
+<aside class="side" id="adminSide">
+  <div class="sb-brand"><div class="mark">I</div><div><div class="name">ITACHI <b>PLANOS</b></div><div class="sub">Proprietário</div></div></div>
+  <div class="sb-label">Planos</div>
+  <nav>
+    <button class="selected" data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
+    <button data-panel="subs" data-title="Subscrições"><span class="ico">◈</span> Subscrições</button>
+    <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
+  </nav>
+  <div class="sb-bottom">
+    <a class="sb-link" href="/admin"><span class="ico">⚙</span> Administração</a>
+    <a class="sb-link" href="/"><span class="ico">←</span> Portal</a>
+    <button class="sb-link" onclick="adminLogout()"><span class="ico">⏻</span> Terminar sessão</button>
+  </div>
+</aside>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="menu-btn" onclick="toggleSide()" aria-label="Menu">☰</button>
+    <div class="hd-brand"><div class="mark">I</div><div><div class="name">ITACHI <b>PLANOS</b></div><div class="sub">Proprietário</div></div></div>
+    <div class="hd-title" id="hdTitle">Planos de assinatura</div>
+  </div>
+  <div class="hd-actions"><a class="btn ghost" href="/admin">← Administração</a></div>
+</header>
+
+<main class="shell">
+  <section id="locked" class="card" style="max-width:520px;margin:12vh auto">
+    <div class="eyebrow">Acesso restrito</div>
+    <h2 style="font-size:22px;margin-bottom:10px">Planos de assinatura</h2>
+    <div class="notice" id="lockedStatus">A verificar autorização…</div>
+    <div class="row">
+      <button class="btn primary" onclick="init()">Verificar novamente</button>
+      <a class="btn ghost" href="/" style="text-align:center;text-decoration:none">Iniciar sessão em /</a>
+    </div>
+  </section>
+
+  <div id="adminContent" hidden>
+
+    <!-- ===== PLANOS ===== -->
+    <section class="panel active" id="panel-plans">
+      <div class="page-head">
+        <div><div class="eyebrow">Catálogo de planos</div><h1>Planos de assinatura</h1><p>Os planos que os comerciantes vêem na página Assinatura. Podes adicionar, editar e remover.</p></div>
+        <div class="row" style="flex:none"><button class="btn" onclick="loadPlans()">↻ Actualizar</button><button class="btn primary" onclick="openForm()">＋ Novo plano</button></div>
+      </div>
+      <div id="plansNote"></div>
+
+      <div class="card" id="planForm" hidden style="margin-bottom:16px">
+        <h2 id="formTitle">Novo plano</h2>
+        <div class="two">
+          <div class="field"><label>Nome</label><input id="pName" maxlength="60" autocomplete="off" placeholder="Ex.: Mensal"></div>
+          <div class="field"><label>Duração (dias)</label><input id="pDays" type="number" min="1" max="365" placeholder="30"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>Preço (MT)</label><input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="500,00"></div>
+          <div class="field"><label>Ordem de apresentação</label><input id="pOrder" type="number" min="0" max="999" value="0"></div>
+        </div>
+        <div class="field"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Ex.: Melhor preço para começar"></div>
+        <div class="two">
+          <div class="field"><label>Estado</label><select id="pEnabled"><option value="true">Activo (visível aos comerciantes)</option><option value="false">Inactivo (escondido)</option></select></div>
+          <div class="field"><label>Destaque</label><select id="pFeatured"><option value="false">Normal</option><option value="true">Recomendado</option></select></div>
+        </div>
+        <div class="row" style="flex:none">
+          <button class="btn primary" id="saveBtn" onclick="savePlan()">Guardar</button>
+          <button class="btn ghost" onclick="closeForm()">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px"><div id="plansArea" class="empty">A consultar…</div></div>
+    </section>
+
+    <!-- ===== SUBSCRIÇÕES ===== -->
+    <section class="panel" id="panel-subs">
+      <div class="page-head"><div><div class="eyebrow">Operações</div><h1>Subscrições</h1><p>Activa ou renova a assinatura de um comerciante manualmente e reprocessa pagamentos à espera.</p></div></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Activar subscrição</h2>
+          <p>Soma os dias à validade actual. Fica registado em auditoria.</p>
+          <div class="two">
+            <div class="field"><label>Número</label><input id="actPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+            <div class="field"><label>Plano (opcional)</label><select id="actPlan" onchange="planPicked()"><option value="">— dias à mão —</option></select></div>
+          </div>
+          <div class="field"><label>Dias</label><input id="actDays" type="number" min="1" max="365" value="30"></div>
+          <button class="btn primary" onclick="activate()">Activar</button>
+        </div>
+        <div class="card">
+          <h2>Verificar conta</h2>
+          <p>Marca uma conta como verificada.</p>
+          <div class="field"><label>Número</label><input id="verPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+          <button class="btn" onclick="verifyAccount()">Verificar</button>
+        </div>
+        <div class="card wide">
+          <h2>Reconciliar subscrições</h2>
+          <p>Reprocessa pagamentos de subscrição verificados que ficaram à espera.</p>
+          <div class="field"><label>Limite</label><input id="recLimit" type="number" min="1" max="1000" value="100"></div>
+          <button class="btn primary" onclick="reconcile()">Reconciliar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PAGAMENTOS ===== -->
+    <section class="panel" id="panel-payments">
+      <div class="page-head"><div><div class="eyebrow">Pagamentos</div><h1>Pagamentos verificados</h1><p>Regista um pagamento de subscrição confirmado por ti. O comerciante depois envia a referência na página Assinatura e a conta é activada.</p></div></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Registar pagamento de subscrição</h2>
+          <p>O valor tem de ser igual ao preço do plano escolhido pelo comerciante.</p>
+          <div class="two">
+            <div class="field"><label>Método</label><select id="payProv"><option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option></select></div>
+            <div class="field"><label>Referência</label><input id="payRef" autocomplete="off" maxlength="80" placeholder="ABC1D2EF3G" style="text-transform:uppercase"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label>Valor (MT)</label><input id="payAmount" inputmode="decimal" autocomplete="off" placeholder="500,00"></div>
+            <div class="field"><label>Número do comerciante</label><input id="payPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+          </div>
+          <button class="btn primary" onclick="registerPayment()">Registar</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Resultado da última operação</h2>
+      <div id="result" class="log" role="status" style="margin-top:10px">Nenhuma operação executada.</div>
+    </div>
+  </div>
+</main>
+
+<script src="./config.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const API=String(window.ITACHI_API_URL||'/backend').replace(/\/$/,'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>Number.isFinite(Number(c))?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(c)/100)+' MT':'—';
+const phoneNorm=v=>String(v).replace(/\D/g,'').replace(/^258/,'');
+const wait=m=>{$('result').textContent=m;};
+let plans=[],editingId=null,routesMissing=false;
+
+function adminKey(){try{return sessionStorage.getItem('itachi_admin_key')||'';}catch{return '';}}
+function clearAdminKey(){try{sessionStorage.removeItem('itachi_admin_key');}catch{}}
+function adminLogout(){clearAdminKey();location.href='/';}
+
+async function adminFetch(path,method='GET',data){
+  const key=adminKey();
+  if(!key)throw Object.assign(new Error('Sessão administrativa em falta. Inicia sessão como proprietário em /'),{status:0});
+  const headers={'Accept':'application/json','x-admin-key':key};
+  if(data!==undefined)headers['Content-Type']='application/json';
+  const r=await fetch(API+path,{method,headers,body:data!==undefined?JSON.stringify(data):undefined,cache:'no-store'});
+  const t=await r.text();let j;
+  try{j=JSON.parse(t);}catch{throw Object.assign(new Error('Resposta inválida (HTTP '+r.status+').'),{status:r.status});}
+  if(!r.ok)throw Object.assign(new Error(j.error||j.message||'Falha (HTTP '+r.status+').'),{status:r.status});
+  return j;
+}
+
+async function init(){
+  $('lockedStatus').textContent='A verificar autorização…';
+  if(!adminKey()){$('lockedStatus').innerHTML='Sem chave activa. <a href="/" style="color:var(--gold)">Abre o portal</a> e usa o <b>Acesso do proprietário</b>.';return;}
+  try{
+    await adminFetch('/admin/diagnostics');
+    $('locked').hidden=true;$('adminContent').hidden=false;document.body.classList.add('authed');
+    await loadPlans();
+  }catch(e){
+    if(e.status===401||e.status===403)clearAdminKey();
+    $('locked').hidden=false;$('adminContent').hidden=true;document.body.classList.remove('authed');
+    $('lockedStatus').textContent=e.message;
+  }
+}
+
+/* ===== PLANOS (rotas novas: GET/POST /admin/plans, PATCH/DELETE /admin/plans/:id) ===== */
+async function loadPlans(){
+  $('plansArea').className='empty';$('plansArea').textContent='A consultar…';
+  try{
+    const j=await adminFetch('/admin/plans');
+    plans=(Array.isArray(j.plans)?j.plans:[]).slice().sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)||(a.days||0)-(b.days||0));
+    routesMissing=false;$('plansNote').innerHTML='';
+  }catch(e){
+    plans=[];
+    if(e.status===401||e.status===404){
+      routesMissing=true;
+      $('plansNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas de planos (<span class="mono">/admin/plans</span>). Até serem publicadas, o servidor usa um único plano definido em <span class="mono">ITACHI_PLAN_PRICE_CENTS</span> e <span class="mono">ITACHI_PLAN_DAYS</span>. Esta página fica pronta a funcionar assim que o servidor for actualizado.</div>';
+    }else{$('plansArea').textContent=e.message;return;}
+  }
+  renderPlans();fillPlanSelect();
+}
+function renderPlans(){
+  const a=$('plansArea');
+  if(!plans.length){a.className='empty';a.textContent=routesMissing?'Sem dados: servidor ainda sem rotas de planos.':'Ainda não há planos. Cria o primeiro com “Novo plano”.';return;}
+  a.className='table-wrap';
+  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
+    +plans.map(p=>'<tr><td><b>'+esc(p.name||p.id)+'</b>'+(p.featured?' <span class="tag ready">Recomendado</span>':'')+(p.description?'<div class="muted" style="font-size:11px;margin-top:3px">'+esc(p.description)+'</div>':'')+'</td>'
+      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td>'
+      +'<td><span class="tag '+(p.enabled===false?'wait':'ready')+'">'+(p.enabled===false?'Inactivo':'Activo')+'</span></td>'
+      +'<td class="mono">'+esc(p.sortOrder??0)+'</td>'
+      +'<td style="white-space:nowrap"><button class="btn mini" data-edit="'+esc(p.id)+'">Editar</button> <button class="btn mini danger" data-del="'+esc(p.id)+'">Remover</button></td></tr>').join('')
+    +'</tbody></table>';
+}
+document.addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]');if(ed){openForm(ed.dataset.edit);return;}
+  const dl=e.target.closest('[data-del]');if(dl)removePlan(dl.dataset.del);
+});
+function openForm(id){
+  editingId=id||null;
+  const p=id?plans.find(x=>String(x.id)===String(id)):null;
+  $('formTitle').textContent=p?'Editar plano':'Novo plano';
+  $('pName').value=p?.name||'';$('pDays').value=p?.days??'';
+  $('pPrice').value=p&&p.priceCents!=null?(p.priceCents/100).toFixed(2):'';
+  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';
+  $('pEnabled').value=String(p?p.enabled!==false:true);$('pFeatured').value=String(!!p?.featured);
+  $('planForm').hidden=false;$('pName').focus();$('planForm').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function closeForm(){$('planForm').hidden=true;editingId=null;}
+async function savePlan(){
+  const name=$('pName').value.trim(),days=Number($('pDays').value),raw=$('pPrice').value.replace(',','.').trim();
+  if(name.length<2){wait('Indica o nome do plano (mín. 2 caracteres).');return;}
+  if(!Number.isInteger(days)||days<1||days>365){wait('Duração entre 1 e 365 dias (número inteiro).');return;}
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){wait('Preço inválido. Exemplo: 500,00');return;}
+  const priceCents=Math.round(Number(raw)*100);
+  if(!Number.isSafeInteger(priceCents)||priceCents<=0||priceCents>1000000000){wait('Preço fora dos limites.');return;}
+  const body={name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
+  const b=$('saveBtn');b.disabled=true;wait('A guardar…');
+  try{
+    const r=editingId?await adminFetch('/admin/plans/'+encodeURIComponent(editingId),'PATCH',body):await adminFetch('/admin/plans','POST',body);
+    wait((editingId?'Plano actualizado: ':'Plano criado: ')+name);closeForm();await loadPlans();
+  }catch(e){wait(e.status===401||e.status===404?'O servidor ainda não tem as rotas de planos.':'Falha: '+e.message);}
+  finally{b.disabled=false;}
+}
+async function removePlan(id){
+  const p=plans.find(x=>String(x.id)===String(id));
+  if(!confirm('Remover o plano "'+(p?.name||id)+'"? Subscrições já activas não são afectadas. Se só queres escondê-lo, usa Editar → Inactivo.'))return;
+  wait('A remover…');
+  try{await adminFetch('/admin/plans/'+encodeURIComponent(id),'DELETE');wait('Plano removido.');await loadPlans();}
+  catch(e){wait('Falha: '+e.message);}
+}
+function fillPlanSelect(){
+  const s=$('actPlan'),cur=s.value;
+  s.innerHTML='<option value="">— dias à mão —</option>'+plans.filter(p=>p.enabled!==false).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||p.id)+' · '+esc(p.days)+' dias · '+esc(money(p.priceCents))+'</option>').join('');
+  s.value=cur;
+}
+function planPicked(){const p=plans.find(x=>String(x.id)===$('actPlan').value);if(p)$('actDays').value=p.days;}
+
+/* ===== SUBSCRIÇÕES / PAGAMENTOS (rotas que já existem, com campos opcionais novos) ===== */
+async function activate(){
+  const phone=phoneNorm($('actPhone').value),days=Number($('actDays').value),planId=$('actPlan').value;
+  if(!/^8\d{8}$/.test(phone)){wait('Número inválido (9 dígitos, ex.: 84xxxxxxx).');return;}
+  if(!Number.isInteger(days)||days<1||days>365){wait('Dias entre 1 e 365.');return;}
+  if(!confirm('Activar '+phone+' por '+days+' dias?'))return;
+  wait('A activar…');
+  try{const body={phone,days};if(planId)body.planId=planId;wait('OK: '+JSON.stringify(await adminFetch('/admin/subscriptions/activate','POST',body)));}
+  catch(e){wait('Falha: '+e.message);}
+}
+async function verifyAccount(){
+  const phone=phoneNorm($('verPhone').value);
+  if(!/^8\d{8}$/.test(phone)){wait('Número inválido.');return;}
+  wait('A verificar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/accounts/verify','POST',{phone})));}catch(e){wait('Falha: '+e.message);}
+}
+async function reconcile(){
+  const limit=Number($('recLimit').value||100);
+  if(!confirm('Reconciliar até '+limit+' subscrições?'))return;
+  wait('A reconciliar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/subscriptions/reconcile','POST',{limit})));}catch(e){wait('Falha: '+e.message);}
+}
+async function registerPayment(){
+  const provider=$('payProv').value,reference=$('payRef').value.trim().toUpperCase().replace(/\.$/,''),raw=$('payAmount').value.replace(',','.').trim(),phone=phoneNorm($('payPhone').value);
+  if(!/^[A-Z0-9.]{5,80}$/.test(reference)){wait('Referência inválida (letras e números, mín. 5).');return;}
+  if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){wait('Valor inválido. Exemplo: 500,00');return;}
+  if(!/^8\d{8}$/.test(phone)){wait('Número do comerciante inválido.');return;}
+  const amountCents=Math.round(Number(raw)*100);
+  if(!confirm('Registar '+money(amountCents)+' ('+provider+' '+reference+') para '+phone+'?'))return;
+  wait('A registar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/payments/verified','POST',{provider,reference,amountCents,phone,purpose:'subscription'})));}
+  catch(e){wait('Falha: '+e.message);}
+}
+
+/* ===== sidebar ===== */
+function toggleSide(force){
+  const sd=$('adminSide'),ov=$('sideOverlay');
+  const open=typeof force==='boolean'?force:!sd.classList.contains('open');
+  sd.classList.toggle('open',open);ov.classList.toggle('show',open);
+}
+document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+b.dataset.panel));
+  document.querySelectorAll('[data-panel]').forEach(x=>x.classList.toggle('selected',x===b));
+  $('hdTitle').textContent=b.dataset.title||'';
+  toggleSide(false);window.scrollTo(0,0);
+}));
+init();
+</script></body></html>
