@@ -570,6 +570,7 @@ tbody tr:hover{background:#151922}
     <p class="muted" id="activationExpiry" style="font-size:11px;margin-bottom:11px"></p>
     <button class="btn small" onclick="copyCode()">Copiar código</button>
   </div>
+  <div id="devicesLimit" style="margin-top:16px"></div>
   <div class="device-grid" id="devicesArea" style="margin-top:16px"></div>
 </section>
 
@@ -590,6 +591,12 @@ tbody tr:hover{background:#151922}
     <div class="portal-actions"><button class="btn primary" id="npBtn" onclick="createProduct()">Criar produto</button><button class="btn ghost" onclick="toggleNewProduct()">Cancelar</button></div>
     <div id="npMsg" class="portal-output"></div>
   </div>
+  <div class="portal-toolbar">
+    <label class="portal-field">Pesquisar<input id="prodSearch" autocomplete="off" placeholder="Tipo, quantidade ou grupo" oninput="filterProducts()"></label>
+    <label class="portal-field">Estado<select id="prodStatus" onchange="filterProducts()"><option value="all">Todos</option><option value="1">Activos</option><option value="0">Inactivos</option></select></label>
+    <label class="portal-field">Tipo<select id="prodType" onchange="filterProducts()"><option value="all">Todos</option><option value="mb">MB</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="stock">Stock</option><option value="ilimitado">Ilimitado</option></select></label>
+  </div>
+  <div id="productsCount" class="portal-hint" style="margin-top:0"></div>
   <div class="product-grid" id="productsArea"></div>
   <div id="editProductPanel" class="card" style="display:none;margin-top:16px">
     <div class="card-title">Editar produto</div>
@@ -732,6 +739,7 @@ tbody tr:hover{background:#151922}
   <div class="card">
     <div class="card-title">Consultar cliente</div>
     <div class="portal-form"><label class="portal-field">JID do cliente<input id="walletJid" placeholder="25884xxxxxxx@s.whatsapp.net" autocomplete="off"></label></div>
+    <div id="walletRecent" class="portal-actions" style="margin:0 0 10px"></div>
     <button class="btn primary" onclick="lookupWallet()">Consultar saldo</button>
     <div id="walletArea" class="portal-output"></div>
   </div>
@@ -754,6 +762,7 @@ tbody tr:hover{background:#151922}
     <button class="btn" onclick="exportOrdersCsv()">↓ Exportar CSV</button>
   </div>
   <div class="kpis" id="reportsKpis"></div>
+  <div class="card" style="margin-bottom:16px"><div class="card-title">Últimos 7 dias</div><div id="reportsDaily" class="portal-output">A consultar…</div></div>
   <div class="card">
     <div class="card-title">Pedidos por estado</div>
     <div id="reportsOrders" class="portal-output"></div>
@@ -950,7 +959,7 @@ $('authForm').addEventListener('submit',async ev=>{
 function logout(){
   if(token){const t0=token;fetch(API+'/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+t0,'Content-Type':'application/json'},body:'{}'}).catch(()=>{});}
   token='';dashboard=null;ordersCache=[];
-  hidePairingCard();closeResolve();
+  hidePairingCard();closeResolve();try{localStorage.removeItem('itachi_recent_jids');}catch{}
   document.body.classList.remove('logged');
   $('authPin').value='';$('authError').textContent='';
   navigate('dashboard');
@@ -980,7 +989,7 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:()=>{},reports:loadReports,settings:loadAccount})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount})[currentPage]?.();
 }
 
 const sub0Inactive=d=>d&&d.subscription&&d.subscription.active===false;
@@ -1048,6 +1057,17 @@ async function loadOrders(){
     ordersCache=list;renderOrdersTable();
   }catch(e){fail('ordersArea',errorMessage(e));}
 }
+function filteredOrders(){
+  const f=$('orderStatusFilter')?.value||'all',q=($('orderSearchText')?.value||'').trim().toLowerCase();
+  return ordersCache.filter(o=>(f==='all'||(o.status||o.estado)===f)&&[o.id,o.destination,o.numero,o.pedidoId].join(' ').toLowerCase().includes(q));
+}
+function statusChips(f){
+  const c={};ordersCache.forEach(o=>{const k=o.status||o.estado||'unknown';c[k]=(c[k]||0)+1;});
+  const keys=Object.keys(c);if(!keys.length)return '';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px"><button class="btn small order-chip '+(f==='all'?'primary':'ghost')+'" data-status="all">Todos '+ordersCache.length+'</button>'
+    +keys.map(k=>'<button class="btn small order-chip '+(f===k?'primary':'ghost')+'" data-status="'+safe(k)+'">'+safe(stateLabel(k))+' '+c[k]+'</button>').join('')+'</div>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.order-chip');if(!b)return;const sel=$('orderStatusFilter');if(sel){sel.value=b.dataset.status;renderOrdersTable();}});
 function renderOrdersTable(){
   const area=$('ordersArea');
   const f=$('orderStatusFilter')?.value||'all',q=($('orderSearchText')?.value||'').trim().toLowerCase();
@@ -1055,7 +1075,7 @@ function renderOrdersTable(){
   if(!list.length){area.className='empty-data';area.textContent='Nenhum pedido corresponde.';return;}
   area.className='';
   const unknownN=ordersCache.filter(o=>(o.status||o.estado)==='unknown').length;
-  area.innerHTML=(unknownN?'<div class="portal-note" style="margin:0 0 12px">'+unknownN+' pedido(s) em verificação precisam da tua decisão. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'unknown\');return false">Resolver agora →</a></div>':'')
+  area.innerHTML=statusChips(f)+(unknownN?'<div class="portal-note" style="margin:0 0 12px">'+unknownN+' pedido(s) em verificação precisam da tua decisão. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'unknown\');return false">Resolver agora →</a></div>':'')
     +'<div class="portal-hint" style="margin:0 0 8px">'+list.length+' pedido(s) (os mais recentes, até 100).</div>'
     +'<div class="table-wrap"><table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Estado</th><th>Data</th></tr></thead><tbody>'
     +list.map(o=>'<tr class="order-row" data-order-id="'+safe(o.id||'')+'" style="cursor:pointer" title="Ver histórico"><td class="mono">'+safe(String(o.id||o.pedidoId||'—').slice(0,18))+'</td><td>'+safe(o.destination||o.numero||'—')+'</td><td class="mono">'+safe(o.quantityMB??o.quantity_mb??o.quantidadeMB??'—')+' MB</td><td>'+statusBadge(o.status||o.estado)+'</td><td>'+safe(dateTimeFmt(o.createdAt||o.created_at))+'</td></tr>').join('')
@@ -1106,9 +1126,10 @@ async function removeOrders(){
   }catch(e){ toast(errorMessage(e)); }
 }
 function exportOrdersCsv(){
-  if(!ordersCache.length){toast('Sem pedidos para exportar.');return;}
+  const exp=filteredOrders();
+  if(!exp.length){toast('Sem pedidos para exportar.');return;}
   const cols=['Referência','Destino','Qtd MB','Estado','Data'];
-  const rows=ordersCache.map(o=>[o.id||o.pedidoId||'',o.destination||o.numero||'',o.quantity_mb??o.quantityMB??o.quantidadeMB??'',stateLabel(o.status||o.estado),o.created_at||o.createdAt||'']);
+  const rows=exp.map(o=>[o.id||o.pedidoId||'',o.destination||o.numero||'',o.quantity_mb??o.quantityMB??o.quantidadeMB??'',stateLabel(o.status||o.estado),o.created_at||o.createdAt||'']);
   // Prefixo ' evita injecção de fórmulas no Excel (=, +, -, @)
   const q=x=>{let s=String(x??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
   const csv='\ufeff'+[cols,...rows].map(r=>r.map(q).join(';')).join('\r\n');
@@ -1173,6 +1194,14 @@ async function loadDevices(){
     const j=await api('/devices');
     const list=j.devices||j.dispositivos||[];
     if(!Array.isArray(list))throw Error('Formato inesperado.');
+    // Limite de aparelhos por conta (o servidor envia j.limit = {max, used}; sem isso só mostramos a contagem)
+    const lim=j.limit||j.limits||{},max=Number(lim.maxDevices??lim.max??j.maxDevices);
+    const used=Number(lim.used??list.filter(d=>d.enabled!==0&&d.enabled!==false).length);
+    deviceLimit={max:Number.isFinite(max)&&max>0?max:null,used};
+    const pct=deviceLimit.max?Math.min(100,Math.round(100*used/deviceLimit.max)):0;
+    $('devicesLimit').innerHTML='<div class="card" style="padding:14px 18px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px"><b>Aparelhos usados</b><span class="mono">'+used+(deviceLimit.max?' de '+deviceLimit.max:'')+'</span></div>'
+      +(deviceLimit.max?'<div style="height:6px;border-radius:6px;background:var(--bg-elev);margin-top:10px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+(used>=deviceLimit.max?'var(--rose)':'var(--mint)')+'"></div></div>':'')
+      +(deviceLimit.max&&used>=deviceLimit.max?'<div class="portal-hint" style="margin:10px 0 0;color:var(--rose)">Limite atingido. Remove um aparelho para libertar lugar antes de ligar outro.</div>':'')+'</div>';
     if(!list.length){busy('devicesArea','Sem aparelhos associados.');return;}
     $('devicesArea').innerHTML=list.map(d=>{
       const online=d.online===true,id=d.uuid||d.id||'';
@@ -1218,7 +1247,7 @@ document.addEventListener('click',async e=>{
   const id=b.dataset.deviceId,act=b.dataset.act,path='/devices/'+encodeURIComponent(id);
   try{
     if(act==='remove'){
-      if(!confirm('Remover este aparelho? Deixa de executar pedidos e a sessão dele é terminada.'))return;
+      if(!confirm('Remover este aparelho? Deixa de executar pedidos, a sessão dele termina e o lugar fica livre na tua conta.'))return;
       await api(path,'DELETE');toast('Aparelho removido.');
     }else if(act==='rename'){
       const nome=prompt('Novo nome do aparelho:',b.dataset.label||'');
@@ -1250,6 +1279,7 @@ async function resetDevices(){
 }
 
 async function createActivation(){
+  if(deviceLimit.max!=null&&deviceLimit.used>=deviceLimit.max){toast('Limite de aparelhos atingido ('+deviceLimit.used+' de '+deviceLimit.max+'). Remove um aparelho primeiro.');return;}
   if(!confirm('Gerar código temporário para APK?'))return;
   $('activationResult').style.display='none';
   try{
@@ -1275,8 +1305,18 @@ async function loadProducts(){
     window.catalogCache=list;
     if(!Array.isArray(list))throw Error('Formato inesperado.');
     if(!list.length){busy('productsArea','Catálogo vazio.');return;}
-    $('productsArea').innerHTML=list.map((p,idx)=>'<div class="product"><div class="product-icon">▦</div><h3>'+safe(p.type||'Pacote')+' · '+safe(qtyLabel(p))+'</h3><p>'+safe(p.groupJid||'—')+'</p><div class="price">'+safe(p.priceCents==null?'—':money(p.priceCents))+'</div><div class="device-meta"><div><span>Estado</span><span class="status '+(p.enabled?'ok':'wait')+'">'+(p.enabled?'Activo':'Inactivo')+'</span></div></div><button class="btn small product-edit" data-product-index="'+idx+'" style="margin-top:12px">Editar</button></div>').join('');
+    $('productsArea').innerHTML=list.map((p,idx)=>'<div class="product" data-type="'+safe(String(p.type||'').toLowerCase())+'" data-on="'+(p.enabled?1:0)+'" data-q="'+safe(((p.type||'')+' '+qtyLabel(p)+' '+(p.groupJid||'')).toLowerCase())+'"><div class="product-icon">▦</div><h3>'+safe(p.type||'Pacote')+' · '+safe(qtyLabel(p))+'</h3><p>'+safe(p.groupJid||'—')+'</p><div class="price">'+safe(p.priceCents==null?'—':money(p.priceCents))+'</div><div class="device-meta"><div><span>Estado</span><span class="status '+(p.enabled?'ok':'wait')+'">'+(p.enabled?'Activo':'Inactivo')+'</span></div></div><button class="btn small product-edit" data-product-index="'+idx+'" style="margin-top:12px">Editar</button></div>').join('');filterProducts();
   }catch(e){fail('productsArea',errorMessage(e));}
+}
+function filterProducts(){
+  const q=($('prodSearch')?.value||'').trim().toLowerCase(),st=$('prodStatus')?.value||'all',ty=$('prodType')?.value||'all';
+  let shown=0,total=0;
+  document.querySelectorAll('#productsArea .product').forEach(el=>{
+    total++;
+    const ok=(st==='all'||el.dataset.on===st)&&(ty==='all'||el.dataset.type===ty)&&(!q||(el.dataset.q||'').includes(q));
+    el.style.display=ok?'':'none';if(ok)shown++;
+  });
+  const c=$('productsCount');if(c)c.textContent=total?shown+' de '+total+' produto(s)':'';
 }
 async function toggleNewProduct(){
   const pn=$('newProductPanel'),show=pn.style.display==='none';
@@ -1591,12 +1631,20 @@ function walletJid(v){
   if(!t||t.length>200||/[\s?#&]/.test(t))throw Error('JID inválido.');
   return t;
 }
+const RJ='itachi_recent_jids';
+function recentJids(){try{return JSON.parse(localStorage.getItem(RJ)||'[]').filter(x=>typeof x==='string').slice(0,5);}catch{return [];}}
+function saveRecentJid(j){try{localStorage.setItem(RJ,JSON.stringify([j,...recentJids().filter(x=>x!==j)].slice(0,5)));}catch{}renderWalletRecent();}
+function renderWalletRecent(){
+  const el=$('walletRecent');if(!el)return;const l=recentJids();
+  el.innerHTML=l.length?'<span class="muted" style="font-size:11px;align-self:center">Recentes:</span>'+l.map(j=>'<button class="btn small ghost wallet-recent" data-jid="'+safe(j)+'">'+safe(j.replace('@s.whatsapp.net','').slice(0,22))+'</button>').join(''):'';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.wallet-recent');if(!b)return;$('walletJid').value=b.dataset.jid;$('creditJid').value=b.dataset.jid;lookupWallet();});
 async function lookupWallet(){
   const el=$('walletArea');el.textContent='A consultar…';
   try{
     const jid=walletJid($('walletJid').value);
     const j=await api('/wallet?customerJid='+encodeURIComponent(jid));
-    el.innerHTML=summaryRow('₥','Saldo do cliente',money(j.balanceCents));
+    el.innerHTML=summaryRow('₥','Saldo do cliente',money(j.balanceCents));saveRecentJid(jid);
   }catch(e){el.textContent=errorMessage(e);}
 }
 async function creditWallet(){
@@ -1612,6 +1660,7 @@ async function creditWallet(){
   }catch(e){el.textContent=errorMessage(e);}
 }
 
+let deviceLimit={max:null,used:0};
 let subPlan=null,subPlans=[],subPlanId=null;
 async function loadSubscription(){
   busy('subscriptionArea');busy('planArea');busy('payInfoArea','');busy('paymentHistory','A consultar histórico…');
@@ -1661,6 +1710,7 @@ function renderPlanCards(){
       +(p.featured?'<span class="ribbon">RECOMENDADO</span>':'')
       +'<h3>'+safe(p.name||(p.days?p.days+' dias':'Plano'))+'</h3>'
       +(p.description?'<p style="margin:2px 0 8px">'+safe(p.description)+'</p>':'')
+      +(p.maxDevices?'<p style="margin:2px 0 8px">Até '+safe(p.maxDevices)+' aparelho(s)</p>':'')
       +'<div class="price">'+safe(money(p.priceCents))+'<small> / '+safe(p.days||'—')+' dias</small></div>'
       +(multi?'<button class="btn small plan-pick '+(sel?'primary':'')+'" data-plan-id="'+safe(p.id)+'" style="margin-top:10px"'+(sel?' disabled':'')+'>'+(sel?'✓ Escolhido':'Escolher')+'</button>':'')
       +'</div>';
@@ -1751,9 +1801,24 @@ async function loadReports(){
     $('reportsOrders').innerHTML=Object.keys(orders).length
       ?Object.entries(orders).map(([k,v])=>summaryRow('▤',stateLabel(k),num(v)+' pedido(s)')).join('')
       :'<div class="empty-data">Sem pedidos.</div>';
+    loadDaily();
   }catch(e){fail('reportsKpis',errorMessage(e));$('reportsOrders').textContent=errorMessage(e);}
 }
 
+async function loadDaily(){
+  const el=$('reportsDaily');if(!el)return;
+  try{
+    const j=await api('/orders'),list=Array.isArray(j.orders)?j.orders:[];
+    const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({key:d.toLocaleDateString('en-CA'),label:new Intl.DateTimeFormat('pt-MZ',{weekday:'short',day:'2-digit'}).format(d),total:0,done:0,mb:0});}
+    const idx=Object.fromEntries(days.map((d,i)=>[d.key,i]));
+    list.forEach(o=>{const t=Date.parse(o.createdAt||o.created_at);if(Number.isNaN(t))return;const k=new Date(t).toLocaleDateString('en-CA');if(!(k in idx))return;const d=days[idx[k]];d.total++;if((o.status||o.estado)==='completed'){d.done++;d.mb+=Number(o.quantity_mb??o.quantityMB)||0;}});
+    const max=Math.max(1,...days.map(d=>d.total));
+    el.innerHTML=days.map(d=>'<div style="display:grid;grid-template-columns:70px 1fr 150px;gap:10px;align-items:center;margin:7px 0;font-size:12px"><span class="muted">'+safe(d.label)+'</span>'
+      +'<div style="height:10px;border-radius:6px;background:var(--bg-elev);overflow:hidden"><div style="height:100%;width:'+Math.round(100*d.total/max)+'%;background:var(--blue)"></div></div>'
+      +'<span class="mono">'+d.total+' pedido(s) · '+num(d.mb)+' MB</span></div>').join('')
+      +'<div class="portal-hint">Baseado nos 100 pedidos mais recentes. MB = só pedidos concluídos.</div>';
+  }catch(e){el.textContent=errorMessage(e);}
+}
 async function loadAccount(){
   const area=$('accountArea');area.textContent='A consultar…';
   try{
@@ -1764,7 +1829,7 @@ async function loadAccount(){
     const expiry=sub.expiresAt||null;
     const phone=acc.phone||'—';
     const dv=acc.devices&&typeof acc.devices==='object'?acc.devices:{};
-    const devices=dv.total!=null?(dv.active??0)+' activos de '+dv.total:'—';
+    const devices=dv.total!=null?(dv.active??0)+' activos de '+dv.total+(dv.max!=null?' · limite '+dv.max:''):'—';
     const name=acc.name||acc.nome||'Comerciante';
     area.innerHTML=summaryRow('◈','Número',String(phone))+summaryRow('◇','Assinatura',active?'Activa':'Inactiva')+summaryRow('◷','Validade',expiry?dateFmt(expiry):'—')+summaryRow('▣','Aparelhos',String(devices));
     $('sideSub').textContent=active?'Activa':'Inactiva';

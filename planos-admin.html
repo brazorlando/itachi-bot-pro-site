@@ -132,6 +132,7 @@ tr:last-child td{border-bottom:0}
     <button class="selected" data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
     <button data-panel="subs" data-title="Subscrições"><span class="ico">◈</span> Subscrições</button>
     <button data-panel="payments" data-title="Pagamentos verificados"><span class="ico">₥</span> Pagamentos</button>
+    <button data-panel="limits" data-title="Limites de aparelhos"><span class="ico">▣</span> Limites</button>
   </nav>
   <div class="sb-bottom">
     <a class="sb-link" href="/admin"><span class="ico">⚙</span> Administração</a>
@@ -181,6 +182,7 @@ tr:last-child td{border-bottom:0}
           <div class="field"><label>Ordem de apresentação</label><input id="pOrder" type="number" min="0" max="999" value="0"></div>
         </div>
         <div class="field"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Ex.: Melhor preço para começar"></div>
+        <div class="field"><label>Máx. de aparelhos por conta (vazio = usar o padrão)</label><input id="pDevices" type="number" min="1" max="50" placeholder="Ex.: 5"></div>
         <div class="two">
           <div class="field"><label>Estado</label><select id="pEnabled"><option value="true">Activo (visível aos comerciantes)</option><option value="false">Inactivo (escondido)</option></select></div>
           <div class="field"><label>Destaque</label><select id="pFeatured"><option value="false">Normal</option><option value="true">Recomendado</option></select></div>
@@ -243,6 +245,30 @@ tr:last-child td{border-bottom:0}
       </div>
     </section>
 
+        <!-- ===== LIMITES DE APARELHOS ===== -->
+    <section class="panel" id="panel-limits">
+      <div class="page-head"><div><div class="eyebrow">Aparelhos</div><h1>Limites de aparelhos</h1><p>Quantos aparelhos (APK e sessões) cada conta pode ter. Ordem de prioridade: <b>excepção da conta</b> → <b>limite do plano</b> → <b>padrão geral</b>. Um aparelho removido liberta logo o lugar.</p></div></div>
+      <div id="limitsNote"></div>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Padrão geral</h2>
+          <p>Vale para contas cujo plano não define limite próprio.</p>
+          <div class="field"><label>Máx. de aparelhos por conta</label><input id="gLimit" type="number" min="1" max="50" placeholder="5"></div>
+          <button class="btn primary" onclick="saveGlobalLimit()">Guardar padrão</button>
+        </div>
+        <div class="card wide">
+          <h2>Excepção para uma conta</h2>
+          <p>Define um limite só para este comerciante. Deixa vazio para voltar ao limite do plano.</p>
+          <div class="two">
+            <div class="field"><label>Número</label><input id="lmPhone" placeholder="84xxxxxxx" autocomplete="off"></div>
+            <div class="field"><label>Limite (vazio = sem excepção)</label><input id="lmValue" type="number" min="1" max="50"></div>
+          </div>
+          <div class="row" style="flex:none"><button class="btn" onclick="lookupAccount()">Consultar conta</button><button class="btn primary" onclick="saveAccountLimit()">Guardar excepção</button></div>
+          <div id="lmInfo" class="log" style="margin-top:12px;min-height:60px">Consulta uma conta para ver os aparelhos usados.</div>
+        </div>
+      </div>
+    </section>
+
     <div class="card" style="margin-top:16px">
       <h2>Resultado da última operação</h2>
       <div id="result" class="log" role="status" style="margin-top:10px">Nenhuma operação executada.</div>
@@ -283,7 +309,7 @@ async function init(){
   try{
     await adminFetch('/admin/diagnostics');
     $('locked').hidden=true;$('adminContent').hidden=false;document.body.classList.add('authed');
-    await loadPlans();
+    await loadPlans();loadSettings();
   }catch(e){
     if(e.status===401||e.status===403)clearAdminKey();
     $('locked').hidden=false;$('adminContent').hidden=true;document.body.classList.remove('authed');
@@ -311,9 +337,9 @@ function renderPlans(){
   const a=$('plansArea');
   if(!plans.length){a.className='empty';a.textContent=routesMissing?'Sem dados: servidor ainda sem rotas de planos.':'Ainda não há planos. Cria o primeiro com “Novo plano”.';return;}
   a.className='table-wrap';
-  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
+  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
     +plans.map(p=>'<tr><td><b>'+esc(p.name||p.id)+'</b>'+(p.featured?' <span class="tag ready">Recomendado</span>':'')+(p.description?'<div class="muted" style="font-size:11px;margin-top:3px">'+esc(p.description)+'</div>':'')+'</td>'
-      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td>'
+      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td>'
       +'<td><span class="tag '+(p.enabled===false?'wait':'ready')+'">'+(p.enabled===false?'Inactivo':'Activo')+'</span></td>'
       +'<td class="mono">'+esc(p.sortOrder??0)+'</td>'
       +'<td style="white-space:nowrap"><button class="btn mini" data-edit="'+esc(p.id)+'">Editar</button> <button class="btn mini danger" data-del="'+esc(p.id)+'">Remover</button></td></tr>').join('')
@@ -329,7 +355,7 @@ function openForm(id){
   $('formTitle').textContent=p?'Editar plano':'Novo plano';
   $('pName').value=p?.name||'';$('pDays').value=p?.days??'';
   $('pPrice').value=p&&p.priceCents!=null?(p.priceCents/100).toFixed(2):'';
-  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';
+  $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';$('pDevices').value=p?.maxDevices??'';
   $('pEnabled').value=String(p?p.enabled!==false:true);$('pFeatured').value=String(!!p?.featured);
   $('planForm').hidden=false;$('pName').focus();$('planForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -341,7 +367,9 @@ async function savePlan(){
   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){wait('Preço inválido. Exemplo: 500,00');return;}
   const priceCents=Math.round(Number(raw)*100);
   if(!Number.isSafeInteger(priceCents)||priceCents<=0||priceCents>1000000000){wait('Preço fora dos limites.');return;}
-  const body={name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
+  const mdRaw=$('pDevices').value.trim(),maxDevices=mdRaw===''?null:Number(mdRaw);
+  if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Máx. de aparelhos: número inteiro entre 1 e 50 (ou vazio para usar o padrão).');return;}
+  const body={maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
   const b=$('saveBtn');b.disabled=true;wait('A guardar…');
   try{
     const r=editingId?await adminFetch('/admin/plans/'+encodeURIComponent(editingId),'PATCH',body):await adminFetch('/admin/plans','POST',body);
@@ -395,6 +423,46 @@ async function registerPayment(){
   wait('A registar…');
   try{wait('OK: '+JSON.stringify(await adminFetch('/admin/payments/verified','POST',{provider,reference,amountCents,phone,purpose:'subscription'})));}
   catch(e){wait('Falha: '+e.message);}
+}
+
+/* ===== LIMITES (rotas novas: GET/PATCH /admin/settings, GET /admin/accounts/:phone, POST /admin/accounts/device-limit) ===== */
+function limitsMissing(e){
+  if(e.status===401||e.status===404){$('limitsNote').innerHTML='<div class="notice">O servidor ainda não tem as rotas de limites (<span class="mono">/admin/settings</span>, <span class="mono">/admin/accounts</span>). Até serem publicadas, o limite é fixo (5 aparelhos).</div>';return true;}
+  return false;
+}
+async function loadSettings(){
+  try{
+    const j=await adminFetch('/admin/settings'),st=j.settings||j;
+    $('gLimit').value=st.maxDevices??'';$('limitsNote').innerHTML='';
+  }catch(e){limitsMissing(e);}
+}
+async function saveGlobalLimit(){
+  const v=Number($('gLimit').value);
+  if(!Number.isInteger(v)||v<1||v>50){wait('Padrão: número inteiro entre 1 e 50.');return;}
+  if(!confirm('Definir o padrão para '+v+' aparelho(s) por conta?'))return;
+  wait('A guardar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/settings','PATCH',{maxDevices:v})));}
+  catch(e){wait(limitsMissing(e)?'O servidor ainda não tem a rota /admin/settings.':'Falha: '+e.message);}
+}
+async function lookupAccount(){
+  const phone=phoneNorm($('lmPhone').value);
+  if(!/^8\d{8}$/.test(phone)){$('lmInfo').textContent='Número inválido (9 dígitos).';return;}
+  $('lmInfo').textContent='A consultar…';
+  try{
+    const j=await adminFetch('/admin/accounts/'+encodeURIComponent(phone)),a=j.account||j,d=a.devices||{};
+    $('lmInfo').textContent=['Número: '+(a.phone||phone),'Verificada: '+(a.verified?'sim':'não'),'Assinatura: '+(a.subscription?.active?'activa até '+String(a.subscription.expiresAt||'').slice(0,10):'inactiva'),
+      'Aparelhos: '+(d.active??'—')+' activos de '+(d.total??'—')+' · limite efectivo '+(d.max??'—'),'Excepção da conta: '+(a.deviceLimitOverride??'nenhuma')].join('\n');
+    $('lmValue').value=a.deviceLimitOverride??'';
+  }catch(e){$('lmInfo').textContent=limitsMissing(e)?'O servidor ainda não tem a rota /admin/accounts.':e.message;}
+}
+async function saveAccountLimit(){
+  const phone=phoneNorm($('lmPhone').value),raw=$('lmValue').value.trim(),maxDevices=raw===''?null:Number(raw);
+  if(!/^8\d{8}$/.test(phone)){wait('Número inválido (9 dígitos).');return;}
+  if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Limite: número inteiro entre 1 e 50 (ou vazio).');return;}
+  if(!confirm(maxDevices===null?'Remover a excepção de '+phone+'?':'Definir '+maxDevices+' aparelho(s) para '+phone+'?'))return;
+  wait('A guardar…');
+  try{wait('OK: '+JSON.stringify(await adminFetch('/admin/accounts/device-limit','POST',{phone,maxDevices})));await lookupAccount();}
+  catch(e){wait(limitsMissing(e)?'O servidor ainda não tem a rota /admin/accounts/device-limit.':'Falha: '+e.message);}
 }
 
 /* ===== sidebar ===== */
