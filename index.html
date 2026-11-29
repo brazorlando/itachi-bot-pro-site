@@ -201,6 +201,13 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
   padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25);
 }
 .card + .card{margin-top:16px}
+.ai-log{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:55vh;overflow-y:auto;padding:4px 2px}
+.ai-msg{max-width:86%;padding:10px 13px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.ai-msg.me{align-self:flex-end;background:rgba(212,175,55,.16);border:1px solid rgba(212,175,55,.35)}
+.ai-msg.bot{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid var(--border)}
+.ai-form{display:flex;gap:8px;margin-top:12px}
+.ai-form textarea{flex:1;min-height:46px;max-height:120px;resize:vertical}
+.ai-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 .card-title{font-family:'Fraunces',serif;font-size:15px;font-weight:600;letter-spacing:-.01em}
 .card-sub{font-size:11px;color:var(--muted);margin-top:3px}
@@ -439,6 +446,7 @@ tbody tr:hover{background:#151922}
   <nav class="sb-nav">
     <button data-page="wallet"><span class="ico">₥</span> Carteiras</button>
     <button data-page="reports"><span class="ico">▥</span> Relatórios</button>
+    <button data-page="assistant"><span class="ico">✦</span> Assistente IA</button>
     <button data-page="settings"><span class="ico">⚙</span> Conta e segurança</button>
   </nav>
 
@@ -782,6 +790,20 @@ tbody tr:hover{background:#151922}
   <div class="portal-note">Receita, margem e lucro não são calculados a partir do saldo das carteiras.</div>
 </section>
 
+<section class="page" id="page-assistant">
+  <div class="card">
+    <div class="card-title">Assistente IA</div>
+    <div class="portal-hint">Pergunta como usar o site, o APK, os planos, os aparelhos ou os pedidos. A IA não executa acções: só explica e orienta. Para pagamentos ou PIN, fala com o suporte.</div>
+    <div class="ai-chips" id="aiChips"></div>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <div class="ai-form">
+      <textarea id="aiInput" maxlength="1000" placeholder="Escreve a tua pergunta…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend();}"></textarea>
+      <button class="btn primary" id="aiBtn" onclick="aiSend()">Enviar</button>
+    </div>
+    <div class="portal-actions"><button class="btn ghost" onclick="aiClear()">Limpar conversa</button></div>
+  </div>
+</section>
+
 <section class="page" id="page-settings">
   <div class="welcome">
     <div><div class="eyebrow">Conta e segurança</div><h1>Definições</h1><p>Consulta o perfil e actualiza o PIN.</p></div>
@@ -852,7 +874,7 @@ async function api(path,method='GET',data){
   const t=await r.text();
   if(r.status===401&&token){logout();throw Error('Sessão expirada. Inicia sessão novamente.');}
   let j;try{j=JSON.parse(t);}catch{throw Error('Resposta inválida (HTTP '+r.status+').');}
-  if(!r.ok||j?.ok===false)throw Error(j?.message||j?.erro||j?.error||j?.estado||'Pedido recusado. HTTP '+r.status);
+  if(!r.ok||j?.ok===false){const er=Error(j?.message||j?.erro||j?.error||j?.estado||'Pedido recusado. HTTP '+r.status);er.status=r.status;throw er;}
   return j;
 }
 
@@ -889,6 +911,31 @@ async function downloadApk(){
     const a=document.createElement('a');a.href=API+'/apk/download';a.download='itachi-bot-pro'+(j.version?'-'+j.version:'')+'.apk';
     document.body.appendChild(a);a.click();a.remove();
   }catch(e){toast('Não foi possível obter o APK agora. Tenta de novo ou fala com o suporte.');}
+}
+/* ===== ASSISTENTE IA (mesma rota do APK: POST /app/support/chat {messages,page,context} -> {reply}) ===== */
+let aiMsgs=[],aiBusy=false;
+const AI_SUGGEST=['Como activo a minha assinatura?','Como adiciono um aparelho?','Porque é que um pedido ficou por verificar?','Como ligo o WhatsApp?'];
+function aiAdd(role,text){
+  const d=document.createElement('div');d.className='ai-msg '+(role==='user'?'me':'bot');d.textContent=text;
+  $('aiLog').appendChild(d);$('aiLog').scrollTop=$('aiLog').scrollHeight;return d;
+}
+function aiInit(){
+  if(!$('aiChips').children.length)AI_SUGGEST.forEach(q=>{const b=document.createElement('button');b.className='btn ghost';b.style.fontSize='12px';b.textContent=q;b.onclick=()=>{$('aiInput').value=q;aiSend();};$('aiChips').appendChild(b);});
+  if(!$('aiLog').children.length)aiAdd('assistant','Olá! Sou o assistente do ITACHI BOT PRO. Como posso ajudar?');
+}
+function aiClear(){aiMsgs=[];$('aiLog').innerHTML='';aiInit();}
+async function aiSend(){
+  if(aiBusy)return;
+  const text=$('aiInput').value.trim();if(!text)return;
+  $('aiInput').value='';aiAdd('user',text);aiMsgs.push({role:'user',content:text});
+  aiBusy=true;$('aiBtn').disabled=true;const wait=aiAdd('assistant','A pensar…');
+  try{
+    const j=await api('/app/support/chat','POST',{messages:aiMsgs.slice(-12),page:'site:'+(prevPage||'assistant'),context:{canal:'site',paginaAnterior:prevPage||null,paginas:['dashboard','orders','unknown','devices','products','groups','whatsapp','subscription','wallet','reports','settings']}});
+    const r=String(j.reply||'Não consegui responder agora.');wait.textContent=r;aiMsgs.push({role:'assistant',content:r});
+  }catch(e){
+    aiMsgs.pop();
+    wait.textContent=/404|nao encontrada|not found/i.test(e.message||'')||e.status===404?'O assistente ainda não está disponível neste servidor.':(e.status===429?'Muitas perguntas seguidas. Espera um pouco e tenta de novo.':(e.status===503?'O assistente ainda não está configurado no servidor.':errorMessage(e)));
+  }finally{aiBusy=false;$('aiBtn').disabled=false;$('aiInput').focus();}
 }
 function forgotPin(){
   const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/[^0-9]/g,'').slice(-9):'';
@@ -989,7 +1036,7 @@ $('authForm').addEventListener('submit',async ev=>{
 
 function logout(){
   if(token){const t0=token;fetch(API+'/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+t0,'Content-Type':'application/json'},body:'{}'}).catch(()=>{});}
-  token='';dashboard=null;ordersCache=[];
+  token='';dashboard=null;ordersCache=[];aiMsgs=[];if($('aiLog'))$('aiLog').innerHTML='';
   hidePairingCard();closeResolve();try{localStorage.removeItem('itachi_recent_jids');}catch{}
   document.body.classList.remove('logged');
   $('authPin').value='';$('authError').textContent='';
@@ -1004,14 +1051,16 @@ function toggleSidebar(force){
   if (open) document.body.classList.add('sidebar-open');
   else document.body.classList.remove('sidebar-open');
 }
+let prevPage=null;
 function navigate(page){
   if(page==='plans'||page==='payments')page='subscription';
   const el=$('page-'+page);if(!el)return;
   if(page!=='whatsapp')stopPairingPoll();
+  if(page!==currentPage)prevPage=currentPage;
   currentPage=page;
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===el));
   document.querySelectorAll('.sb-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança'})[page]||page;
+  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA'})[page]||page;
   toggleSidebar(false);
   window.scrollTo(0,0);
   refreshCurrent();
@@ -1020,7 +1069,7 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount,assistant:aiInit})[currentPage]?.();
 }
 
 const sub0Inactive=d=>d&&d.subscription&&d.subscription.active===false;
