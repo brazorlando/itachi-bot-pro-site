@@ -891,7 +891,7 @@ async function downloadApk(){
   }catch(e){toast('Não foi possível obter o APK agora. Tenta de novo ou fala com o suporte.');}
 }
 function forgotPin(){
-  const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/D/g,'').slice(-9):'';
+  const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/[^0-9]/g,'').slice(-9):'';
   const t='Olá, esqueci o PIN do ITACHI BOT PRO'+(n?' (número '+n+')':'')+'. Preciso de redefinir.';
   window.open('https://wa.me/258844448108?text='+encodeURIComponent(t),'_blank','noopener,noreferrer');
 }
