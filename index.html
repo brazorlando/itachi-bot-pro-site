@@ -1255,6 +1255,7 @@ async function loadGroups(refresh){
         +'<select class="grp-mode" data-jid="'+safe(jid)+'" data-enabled="'+on+'" style="width:auto;padding:7px 10px;font-size:12px">'
         +Object.keys(groupModes).map(m=>'<option value="'+m+'"'+(m===mode?' selected':'')+'>'+groupModes[m]+'</option>').join('')+'</select>'
         +'<span class="status '+(on?'ok':'wait')+'">'+(on?'Activo':'Desactivado')+'</span>'
+        +'<button class="btn small ghost grp-detail" data-jid="'+safe(jid)+'">Detalhes</button>'
         +'<button class="btn small grp-toggle '+(on?'ghost':'primary')+'" data-jid="'+safe(jid)+'" data-enabled="'+on+'">'+(on?'Desactivar':'Activar')+'</button>'
         +'</div></div>';
     }).join('');
