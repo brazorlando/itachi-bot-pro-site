@@ -288,7 +288,8 @@ tbody tr:hover{background:var(--panel-2)}
 .portal-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px}
 
 /* ============ DEVICES ============ */
-.device-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.device-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.device,.product,.plan{min-width:0}
 .device{background:linear-gradient(160deg,var(--panel),var(--panel-end));border:1px solid var(--border);border-radius:14px;padding:18px;transition:.2s}
 .device:hover{border-color:var(--border-strong)}
 .device-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -357,7 +358,11 @@ tbody tr:hover{background:var(--panel-2)}
   .kpis{grid-template-columns:repeat(2,1fr);gap:10px}
   .kpi{padding:14px}
   .kpi-value{font-size:19px}
-  .device-grid,.product-grid,.plans-grid{grid-template-columns:1fr}
+  .device-grid,.product-grid,.plans-grid{grid-template-columns:minmax(0,1fr)}
+  .main,.content,.page,.card{min-width:0;max-width:100%}
+  .device,.product,.plan{min-width:0;overflow-wrap:anywhere}
+  .device-meta b{overflow-wrap:anywhere;text-align:right}
+  .topbar{gap:6px}.topbar .icon-btn{flex:none}
   .profile-text{display:none}
   .login-card{padding:28px 22px}
   .login-h1{font-size:26px}
