@@ -467,6 +467,7 @@ tbody tr:hover{background:var(--panel-2)}
     <button data-page="wallet"><span class="ico">₥</span> Carteiras</button>
     <button data-page="referral"><span class="ico">✚</span> Convites</button>
     <button data-page="transfers"><span class="ico">⇄</span> Logs de transferências</button>
+    <button data-page="aicmds"><span class="ico">⌘</span> Comandos IA</button>
     <button data-page="reports"><span class="ico">▥</span> Relatórios</button>
     <button data-page="assistant"><span class="ico">✦</span> Assistente IA</button>
     <button data-page="settings"><span class="ico">⚙</span> Conta e segurança</button>
@@ -841,6 +842,18 @@ tbody tr:hover{background:var(--panel-2)}
   <div id="trArea" class="portal-output">—</div>
 </section>
 
+<section class="page" id="page-aicmds">
+  <div class="card">
+    <div class="card-title">Comandos IA no WhatsApp</div>
+    <div class="portal-hint">Os administradores do grupo escrevem em linguagem normal e a IA executa o comando certo do bot. Aqui vês o histórico (guardado 60 dias). Só administradores do grupo podem usar, e só na tua conta.</div>
+    <div class="portal-note" style="margin-top:12px"><b>Exemplos que os admins podem escrever</b><br>
+      • limpa a fila dos pedidos<br>• cria pacotes de 20mt 1gb e 40mt 2gb<br>• cancela os pedidos de 5 giga<br>• deposita 50 ao 841234567<br>• muda os aparelhos para modo sms<br>• quantos pedidos estão na fila?<br>
+      <span style="color:var(--muted)">Escrever <b>.ia off</b> no grupo desliga isto e a IA de atendimento.</span></div>
+    <div class="portal-actions"><button class="btn" onclick="loadAiCmds()">Actualizar</button></div>
+  </div>
+  <div id="acArea" class="portal-output">—</div>
+</section>
+
 <section class="page" id="page-assistant">
   <div class="card">
     <div class="card-title">Assistente IA</div>
@@ -1060,6 +1073,30 @@ async function loadTransfers(){
     $('trArea').innerHTML='<div class="card"><div class="portal-hint" style="color:var(--rose)">'+safe((e.status===404||e.status===405)?'O servidor ainda não tem os logs de transferências.':errorMessage(e))+'</div></div>';
   }
 }
+/* ===== COMANDOS IA (servidor: GET /app/ai-commands?limit=50) ===== */
+async function loadAiCmds(){
+  try{
+    const j=await api('/app/ai-commands?limit=50');
+    if(j.enabled===false){$('acArea').innerHTML='<div class="card"><div class="portal-hint">IA de comandos indisponível (o servidor está sem chave de IA).</div></div>';return;}
+    const items=Array.isArray(j.items)?j.items:[];
+    if(!items.length){$('acArea').innerHTML='<div class="card"><div class="portal-hint">Ainda não há pedidos à IA. Pede a um admin do grupo para escrever, por exemplo: "quantos pedidos estão na fila?".</div></div>';return;}
+    $('acArea').innerHTML=items.map(it=>{
+      const cmds=Array.isArray(it.commands)?it.commands:[],res=Array.isArray(it.results)?it.results:[];
+      const done=it.status==='executado';
+      const grp=String(it.chat||'').split('@')[0];
+      return '<details class="card" style="padding:14px 18px;margin-bottom:10px"><summary style="cursor:pointer;list-style:none">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span class="mono" style="color:var(--muted);font-size:11px">'+safe(trWhen(it.createdAt))+' · grupo …'+safe(grp.slice(-6))+' · admin '+safe(it.sender||'—')+'</span><span class="status '+(done?'ok':'wait')+'">'+(done?'Executado':'Resposta')+'</span></div>'
+        +'<div style="margin-top:8px"><b>Admin:</b> '+safe(it.text||'')+'</div>'
+        +'<div style="margin-top:4px;color:var(--text-soft)"><b>IA:</b> '+safe(it.reply||'—')+'</div>'
+        +(cmds.length?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+cmds.map(c=>'<span class="mono status wait" style="font-size:11px">'+safe(c)+'</span>').join('')+'</div>':'')
+        +'</summary>'
+        +(res.length?'<div style="margin-top:10px">'+res.map(r=>'<div style="padding:8px 0;border-top:1px solid var(--border);font-size:12px"><span class="mono" style="color:var(--gold)">'+safe(r.command||'')+'</span><pre style="white-space:pre-wrap;word-break:break-word;margin:4px 0 0;color:var(--text-soft)">'+safe(r.output||'(sem resposta)')+'</pre></div>').join('')+'</div>':'<div class="portal-hint" style="margin-top:10px">Sem comandos executados: a IA só respondeu.</div>')
+        +'</details>';
+    }).join('');
+  }catch(e){
+    $('acArea').innerHTML='<div class="card"><div class="portal-hint" style="color:var(--rose)">'+safe((e.status===404||e.status===405)?'O servidor ainda não tem o histórico de comandos IA.':errorMessage(e))+'</div></div>';
+  }
+}
 function forgotPin(){
   const el=document.getElementById('authPhone'),n=el?String(el.value||'').replace(/[^0-9]/g,'').slice(-9):'';
   const t='Olá, esqueci o PIN do ITACHI BOT PRO'+(n?' (número '+n+')':'')+'. Preciso de redefinir.';
@@ -1188,7 +1225,7 @@ function navigate(page){
   currentPage=page;
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===el));
   document.querySelectorAll('.sb-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA',referral:'Convites',transfers:'Logs de transferências'})[page]||page;
+  $('topTitle').textContent=({dashboard:'Dashboard',orders:'Pedidos',unknown:'Verificação',devices:'Aparelhos',products:'Produtos',groups:'Grupos',whatsapp:'WhatsApp',subscription:'Assinatura',wallet:'Carteiras',plans:'Planos',payments:'Pagamentos',reports:'Relatórios',settings:'Conta e segurança',assistant:'Assistente IA',referral:'Convites',transfers:'Logs de transferências',aicmds:'Comandos IA'})[page]||page;
   toggleSidebar(false);
   window.scrollTo(0,0);
   refreshCurrent();
@@ -1197,7 +1234,7 @@ document.querySelectorAll('.sb-nav button').forEach(b=>b.addEventListener('click
 
 function refreshCurrent(){
   if(!token)return;
-  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount,assistant:aiInit,referral:loadReferral,transfers:loadTransfers})[currentPage]?.();
+  ({dashboard:loadDashboard,orders:loadOrders,unknown:loadUnknown,devices:loadDevices,products:loadProducts,groups:loadGroups,whatsapp:loadWhatsApp,subscription:loadSubscription,wallet:renderWalletRecent,reports:loadReports,settings:loadAccount,assistant:aiInit,referral:loadReferral,transfers:loadTransfers,aicmds:loadAiCmds})[currentPage]?.();
 }
 
 const sub0Inactive=d=>d&&d.subscription&&d.subscription.active===false;
