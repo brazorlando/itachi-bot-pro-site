@@ -1,0 +1,23 @@
+/* Temas do ITACHI (mesmas cores do APK, ItachiUi.kt). Escolha em localStorage "itachiTheme". */
+:root{--on-accent:#1c1305;--accent-2:#e89b3c;--panel-end:#11141d;--on-good:#051e14;--on-info:#08152e}
+html[data-theme]{
+  --bg-elev:var(--surface2);--panel:var(--surface);--panel-2:var(--surface2);
+  --panel-end:color-mix(in srgb,var(--surface) 82%,var(--bg));
+  --border:var(--outline);--border-strong:color-mix(in srgb,var(--outline) 70%,var(--ink));
+  --text:var(--ink);--text-soft:color-mix(in srgb,var(--ink) 80%,var(--muted));
+  --gold:var(--accent);--accent-2:color-mix(in srgb,var(--accent) 82%,#000);
+  --mint:var(--good);--amber:var(--warn);--rose:var(--bad);--blue:var(--info);
+  --gold-soft:color-mix(in srgb,var(--accent) 14%,transparent);--mint-soft:color-mix(in srgb,var(--good) 14%,transparent);
+  --amber-soft:color-mix(in srgb,var(--warn) 14%,transparent);--rose-soft:color-mix(in srgb,var(--bad) 14%,transparent);
+  --blue-soft:color-mix(in srgb,var(--info) 14%,transparent);
+  color-scheme:dark;
+}
+html[data-theme="noite"]{--bg:#0B0D12;--surface:#151824;--surface2:#1C2030;--outline:#262C40;--ink:#EEF2FB;--muted:#8A93AD;--accent:#F8B962;--on-accent:#1C1305;--good:#4ED9A4;--warn:#F8B962;--bad:#FF7A8A;--info:#6AA3FF}
+html[data-theme="oceano"]{--bg:#06121D;--surface:#0D1D2C;--surface2:#122739;--outline:#1D3A52;--ink:#EAF6FF;--muted:#86A8C2;--accent:#2EC4F1;--on-accent:#03131D;--good:#3DDC97;--warn:#FFC857;--bad:#FF6B6B;--info:#8AB4FF}
+html[data-theme="carmesim"]{--bg:#110A0C;--surface:#1C1114;--surface2:#25161A;--outline:#3A2127;--ink:#FBEFF1;--muted:#B8949B;--accent:#E63946;--on-accent:#FFFFFF;--good:#52D69A;--warn:#F4B860;--bad:#FF5C70;--info:#8AB4F8}
+html[data-theme] body{background:radial-gradient(ellipse at 50% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 55%) no-repeat,var(--bg)}
+html[data-theme] .sidebar{background:linear-gradient(180deg,var(--bg-elev),var(--bg))}
+.theme-picker{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.theme-picker button{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:16px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
+.theme-picker button[aria-pressed="true"]{border-color:var(--gold);background:var(--gold-soft)}
+.theme-picker i{width:16px;height:16px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,.25)}

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-MZ">
 <head>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/theme.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0d12">
@@ -34,15 +36,15 @@ body.sidebar-open{overflow:hidden !important}
 body::before{
   content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:
-    radial-gradient(circle at 15% 10%,rgba(248,185,98,.07),transparent 42%),
+    radial-gradient(circle at 15% 10%,color-mix(in srgb,var(--gold) 7%,transparent),transparent 42%),
     radial-gradient(circle at 85% 55%,rgba(169,139,255,.06),transparent 42%),
     radial-gradient(circle at 50% 100%,rgba(106,163,255,.05),transparent 40%);
 }
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 input,select{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 12px;outline:0;width:100%;color:var(--text);transition:.18s}
-input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(248,185,98,.1)}
-input::placeholder{color:#4a5468}
+input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 10%,transparent)}
+input::placeholder{color:var(--muted)}
 h1,h2,h3{font-family:'Fraunces',ui-serif,serif;font-weight:500;letter-spacing:-.02em}
 h1{font-size:34px;line-height:1.1;margin-bottom:6px}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
@@ -52,22 +54,22 @@ h1{font-size:34px;line-height:1.1;margin-bottom:6px}
 /* ============ LOGIN ============ */
 #loginScreen{
   position:fixed;inset:0;z-index:110;display:grid;place-items:center;
-  background:radial-gradient(ellipse at 30% 0%,#131a2c 0,var(--bg) 60%);
+  background:radial-gradient(ellipse at 30% 0%,var(--bg-elev) 0,var(--bg) 60%);
   padding:20px;overflow-y:auto;
 }
 body.logged #loginScreen{display:none}
 body:not(.logged) .app{display:none}
 .login-wrap{width:min(460px,100%);position:relative;z-index:1}
 .login-card{
-  background:linear-gradient(160deg,rgba(28,32,45,.9),rgba(20,22,31,.85));
+  background:linear-gradient(160deg,color-mix(in srgb,var(--panel-2) 90%,transparent),color-mix(in srgb,var(--panel) 85%,transparent));
   border:1px solid var(--border);border-radius:24px;padding:36px 34px;
   box-shadow:var(--shadow);backdrop-filter:blur(20px);
 }
 .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 .login-brand .mark{
   width:44px;height:44px;border-radius:13px;
-  background:linear-gradient(135deg,var(--gold),#e89b3c);
-  display:grid;place-items:center;color:#1a1205;font-weight:900;font-size:20px;
+  background:linear-gradient(135deg,var(--gold),var(--accent-2));
+  display:grid;place-items:center;color:var(--on-accent);font-weight:900;font-size:20px;
   font-family:'Fraunces',serif;
 }
 .login-brand .name{font-family:'Fraunces',serif;font-weight:600;font-size:20px;letter-spacing:-.02em}
@@ -110,8 +112,8 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
   transition:.18s;display:inline-flex;align-items:center;justify-content:center;gap:7px;
 }
 .btn:hover{transform:translateY(-1px);border-color:var(--border-strong)}
-.btn.primary{background:linear-gradient(135deg,var(--gold),#e09538);border-color:transparent;color:#1a1205;box-shadow:0 8px 22px rgba(248,185,98,.25)}
-.btn.primary:hover{box-shadow:0 10px 28px rgba(248,185,98,.35)}
+.btn.primary{background:linear-gradient(135deg,var(--gold),var(--accent-2));border-color:transparent;color:var(--on-accent);box-shadow:0 8px 22px color-mix(in srgb,var(--gold) 25%,transparent)}
+.btn.primary:hover{box-shadow:0 10px 28px color-mix(in srgb,var(--gold) 35%,transparent)}
 .btn.blue{background:linear-gradient(135deg,var(--blue),#4f85e0);border-color:transparent;color:#08152e}
 .btn.green{background:linear-gradient(135deg,var(--mint),#2fb98a);border-color:transparent;color:#051e14}
 .btn.danger{background:var(--rose-soft);border-color:var(--rose);color:var(--rose)}
@@ -128,21 +130,21 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .app{display:flex;min-height:100vh;position:relative;z-index:1}
 .sidebar{
   width:264px;position:fixed;inset:0 auto 0 0;z-index:30;
-  background:linear-gradient(180deg,#0d1018,#0a0c13);
+  background:linear-gradient(180deg,var(--bg-elev),var(--bg));
   border-right:1px solid var(--border);
   padding:22px 14px 20px;display:flex;flex-direction:column;
   overflow-y:auto;overflow-x:hidden;
-  scrollbar-width:thin;scrollbar-color:#242a3b transparent;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
   transition:transform .25s;
 }
 .sidebar::-webkit-scrollbar{width:6px}
-.sidebar::-webkit-scrollbar-thumb{background:#242a3b;border-radius:3px}
-.sidebar::-webkit-scrollbar-thumb:hover{background:#353c52}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.sidebar::-webkit-scrollbar-thumb:hover{background:var(--border-strong)}
 .sb-brand{display:flex;align-items:center;gap:11px;padding:4px 8px 22px;border-bottom:1px solid var(--border);margin-bottom:4px;flex-shrink:0}
-.sb-brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--gold),#e89b3c);display:grid;place-items:center;color:#1a1205;font-family:'Fraunces',serif;font-weight:600;font-size:17px}
+.sb-brand .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--gold),var(--accent-2));display:grid;place-items:center;color:var(--on-accent);font-family:'Fraunces',serif;font-weight:600;font-size:17px}
 .sb-brand .name{font-family:'Fraunces',serif;font-weight:600;font-size:15px;letter-spacing:-.01em}
 .sb-brand .sub{font-size:9px;color:var(--gold);letter-spacing:.16em;text-transform:uppercase;font-weight:800;margin-top:2px}
-.sb-label{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#556179;padding:20px 10px 8px}
+.sb-label{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:20px 10px 8px}
 .sb-nav{display:grid;gap:3px}
 .sb-nav button{
   display:flex;align-items:center;gap:11px;padding:10px 12px;
@@ -153,25 +155,25 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .sb-nav button:hover{background:var(--panel);color:var(--text)}
 .sb-nav button.active{
   background:linear-gradient(90deg,var(--gold-soft),transparent 60%);
-  color:var(--gold);border-color:#f8b96233;
+  color:var(--gold);border-color:color-mix(in srgb,var(--gold) 20%,transparent);
 }
 .sb-nav .ico{width:18px;text-align:center;font-size:14px;opacity:.8}
 .sb-nav button.active .ico{opacity:1}
 .sb-bottom{margin-top:auto;padding-top:20px;flex-shrink:0}
 .plan-mini{
-  background:linear-gradient(135deg,#1a1e2c,#141825);
+  background:linear-gradient(135deg,var(--panel-2),var(--panel));
   border:1px solid var(--border-strong);border-radius:14px;padding:14px;margin-bottom:12px;
 }
 .plan-mini small{display:block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
 .plan-mini strong{display:block;font-family:'Fraunces',serif;font-size:16px;font-weight:600;margin:5px 0 2px}
 .plan-mini span{font-size:11px;color:var(--text-soft)}
-.sb-foot{font-size:10px;color:#556179;line-height:1.6;padding:0 4px}
+.sb-foot{font-size:10px;color:var(--muted);line-height:1.6;padding:0 4px}
 
 .main{margin-left:264px;width:calc(100% - 264px);min-height:100vh}
 .topbar{
   height:74px;display:flex;align-items:center;justify-content:space-between;
   padding:0 32px;border-bottom:1px solid var(--border);
-  background:rgba(11,13,18,.85);position:sticky;top:0;z-index:20;
+  background:color-mix(in srgb,var(--bg) 85%,transparent);position:sticky;top:0;z-index:20;
   backdrop-filter:blur(16px);
 }
 .tb-left{display:flex;align-items:center;gap:14px}
@@ -182,7 +184,7 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--text-soft);font-size:15px;transition:.18s}
 .icon-btn:hover{border-color:var(--gold);color:var(--gold)}
 .profile{display:flex;align-items:center;gap:9px;border:1px solid var(--border);background:var(--panel);border-radius:11px;padding:5px 11px 5px 5px}
-.avatar{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--gold),#e89b3c);display:grid;place-items:center;color:#1a1205;font-weight:800;font-size:11px;font-family:'Fraunces',serif}
+.avatar{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--gold),var(--accent-2));display:grid;place-items:center;color:var(--on-accent);font-weight:800;font-size:11px;font-family:'Fraunces',serif}
 .profile-text strong{display:block;font-size:12px;font-weight:700}
 .profile-text small{display:block;font-size:10px;color:var(--muted)}
 
@@ -196,14 +198,14 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 
 /* ============ CARDS / KPIs ============ */
 .card{
-  background:linear-gradient(160deg,var(--panel),#11141d);
+  background:linear-gradient(160deg,var(--panel),var(--panel-end));
   border:1px solid var(--border);border-radius:var(--radius);
   padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25);
 }
 .card + .card{margin-top:16px}
 .ai-log{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:55vh;overflow-y:auto;padding:4px 2px}
 .ai-msg{max-width:86%;padding:10px 13px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.ai-msg.me{align-self:flex-end;background:rgba(212,175,55,.16);border:1px solid rgba(212,175,55,.35)}
+.ai-msg.me{align-self:flex-end;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent)}
 .ai-msg.bot{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid var(--border)}
 .ai-form{display:flex;gap:8px;margin-top:12px}
 .ai-form textarea{flex:1;min-height:46px;max-height:120px;resize:vertical}
@@ -215,7 +217,7 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
 .kpi{
   position:relative;overflow:hidden;
-  background:linear-gradient(160deg,var(--panel),#11141d);
+  background:linear-gradient(160deg,var(--panel),var(--panel-end));
   border:1px solid var(--border);border-radius:14px;padding:18px;
   transition:.2s;
 }
@@ -248,7 +250,7 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .activity-item small{display:block;font-size:11px;color:var(--muted)}
 
 .stat-note{
-  background:var(--blue-soft);border:1px solid #6aa3ff33;color:#c9dcff;
+  background:var(--blue-soft);border:1px solid color-mix(in srgb,var(--blue) 20%,transparent);color:#c9dcff;
   padding:12px 14px;border-radius:11px;font-size:12px;line-height:1.6;margin-bottom:18px;
 }
 
@@ -256,10 +258,10 @@ a.icon-btn{display:grid;place-items:center;text-decoration:none}
 .table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--panel)}
 table{width:100%;border-collapse:collapse;min-width:600px}
 th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800;padding:13px 14px;border-bottom:1px solid var(--border);background:#0e1118}
-td{padding:12px 14px;font-size:12px;border-bottom:1px solid #1a1e2a}
+td{padding:12px 14px;font-size:12px;border-bottom:1px solid var(--border)}
 tr:last-child td{border-bottom:0}
 tbody tr{transition:.14s}
-tbody tr:hover{background:#151922}
+tbody tr:hover{background:var(--panel-2)}
 
 .status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
 .status::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -279,7 +281,7 @@ tbody tr:hover{background:#151922}
 .portal-output{margin-top:14px;font-size:12px;color:var(--text-soft)}
 .portal-hint{font-size:12px;color:var(--muted);line-height:1.6;margin:10px 0}
 .portal-note{
-  background:var(--gold-soft);border:1px solid #f8b96233;color:#f2d9ad;
+  background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 20%,transparent);color:#f2d9ad;
   padding:12px 14px;border-radius:11px;font-size:12px;line-height:1.55;margin:12px 0;
 }
 .portal-metric{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:600;letter-spacing:-.02em;margin:6px 0}
@@ -287,7 +289,7 @@ tbody tr:hover{background:#151922}
 
 /* ============ DEVICES ============ */
 .device-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.device{background:linear-gradient(160deg,var(--panel),#11141d);border:1px solid var(--border);border-radius:14px;padding:18px;transition:.2s}
+.device{background:linear-gradient(160deg,var(--panel),var(--panel-end));border:1px solid var(--border);border-radius:14px;padding:18px;transition:.2s}
 .device:hover{border-color:var(--border-strong)}
 .device-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .device-symbol{width:38px;height:38px;border-radius:10px;background:var(--mint-soft);color:var(--mint);display:grid;place-items:center;font-size:17px}
@@ -302,7 +304,7 @@ tbody tr:hover{background:#151922}
 
 /* ============ PRODUCTS ============ */
 .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.product{background:linear-gradient(160deg,var(--panel),#11141d);border:1px solid var(--border);border-radius:14px;padding:18px;transition:.2s;display:flex;flex-direction:column}
+.product{background:linear-gradient(160deg,var(--panel),var(--panel-end));border:1px solid var(--border);border-radius:14px;padding:18px;transition:.2s;display:flex;flex-direction:column}
 .product:hover{border-color:var(--border-strong)}
 .product-icon{width:38px;height:38px;border-radius:10px;background:var(--violet-soft);color:var(--violet);display:grid;place-items:center;font-size:17px;margin-bottom:12px}
 .product h3{font-family:'Manrope',sans-serif;font-size:13px;font-weight:700}
@@ -312,12 +314,12 @@ tbody tr:hover{background:#151922}
 
 /* ============ PLANS ============ */
 .plans-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.plan{background:linear-gradient(160deg,var(--panel),#11141d);border:1px solid var(--border);border-radius:16px;padding:22px;position:relative;transition:.2s}
+.plan{background:linear-gradient(160deg,var(--panel),var(--panel-end));border:1px solid var(--border);border-radius:16px;padding:22px;position:relative;transition:.2s}
 .plan:hover{border-color:var(--border-strong)}
-.plan.featured{border-color:var(--gold);box-shadow:0 0 0 1px #f8b96244,0 20px 40px rgba(0,0,0,.4)}
+.plan.featured{border-color:var(--gold);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 27%,transparent),0 20px 40px rgba(0,0,0,.4)}
 .plan h3{font-family:'Fraunces',serif;font-size:18px;font-weight:600;margin-bottom:4px}
 .plan p{font-size:11.5px;color:var(--muted);line-height:1.6;margin:4px 0 14px}
-.ribbon{position:absolute;right:14px;top:14px;background:var(--gold);color:#1a1205;border-radius:20px;padding:4px 9px;font-size:9px;font-weight:800;letter-spacing:.06em}
+.ribbon{position:absolute;right:14px;top:14px;background:var(--gold);color:var(--on-accent);border-radius:20px;padding:4px 9px;font-size:9px;font-weight:800;letter-spacing:.06em}
 .features{display:grid;gap:8px;margin:14px 0;font-size:11.5px;color:var(--text-soft)}
 .features span::before{content:"✓";color:var(--mint);font-weight:900;margin-right:7px}
 
@@ -407,6 +409,7 @@ tbody tr:hover{background:#151922}
   </div>
 
   <div class="auth-foot">
+    <div data-theme-picker style="margin-top:12px"></div>
     <div class="auth-links">
       <button type="button" class="btn" onclick="downloadApk()">⬇ Baixar o APK</button>
       <a class="btn" href="https://wa.me/258844448108?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20ITACHI%20BOT%20PRO." target="_blank" rel="noopener noreferrer">Suporte no WhatsApp</a>
@@ -471,6 +474,7 @@ tbody tr:hover{background:#151922}
     </div>
   </div>
   <div class="tb-right">
+    <button class="icon-btn" onclick="cycleTheme()" title="Mudar tema" aria-label="Mudar tema"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4c2.2 0 4-1.8 4-4 0-4.4-4.5-7.4-9.4-7.4ZM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg></button>
     <button class="icon-btn" onclick="downloadApk()" title="Baixar o APK" aria-label="Baixar o APK">⬇</button>
     <a class="icon-btn" href="https://wa.me/258844448108?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20ITACHI%20BOT%20PRO." target="_blank" rel="noopener noreferrer" title="Suporte no WhatsApp" aria-label="Suporte no WhatsApp" style="color:#25D366"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
     <button class="icon-btn" onclick="refreshCurrent()" aria-label="Actualizar">↻</button>
@@ -666,7 +670,7 @@ tbody tr:hover{background:#151922}
     <button class="btn" onclick="loadWhatsApp()">↻ Actualizar</button>
   </div>
 
-  <div id="pairingCard" class="card" style="display:none;border-color:var(--gold);background:linear-gradient(160deg,#1d1a12,#14161f)">
+  <div id="pairingCard" class="card" style="display:none;border-color:var(--gold);background:linear-gradient(160deg,var(--panel-2),#14161f)">
     <div style="text-align:center">
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--gold);font-weight:800;margin-bottom:10px">
         Código de emparelhamento
@@ -816,6 +820,11 @@ tbody tr:hover{background:#151922}
         <button class="btn" onclick="loadAccount()">Actualizar</button>
         <button class="btn ghost" onclick="logout()">Terminar sessão</button>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Aparência</div>
+      <div class="portal-hint">Escolhe o tema do portal (igual ao do APK).</div>
+      <div data-theme-picker style="margin-bottom:18px"></div>
     </div>
     <div class="card">
       <div class="card-title">Alterar PIN</div>
