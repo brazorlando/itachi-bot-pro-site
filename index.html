@@ -410,8 +410,8 @@ tbody tr:hover{background:var(--panel-2)}
     </div>
     <div class="field" id="adminKeyField" hidden>
       <label>Chave administrativa</label>
-      <input id="adminKey" type="password" autocomplete="off" minlength="32" maxlength="200" placeholder="ITACHI_ADMIN_IMPORT_KEY">
-      <small>Apenas para o proprietário. É o valor de ITACHI_ADMIN_IMPORT_KEY no servidor (mín. 32 caracteres).</small>
+      <input id="adminKey" type="password" autocomplete="off" minlength="8" maxlength="200" placeholder="ITACHI_ADMIN_IMPORT_KEY">
+      <small>Apenas para o proprietário. É o valor de ITACHI_ADMIN_IMPORT_KEY no servidor (8 caracteres ou mais, letras e números).</small>
     </div>
     <div class="auth-error" id="authError" role="alert"></div>
     <button class="btn primary" id="authSubmit" type="submit" style="width:100%">Entrar</button>
@@ -1111,12 +1111,12 @@ $('authForm').addEventListener('submit',async ev=>{
 
   if(authMode==='admin'){
     const key=$('adminKey').value.trim();
-    if(key.length<32){$('authError').textContent='A chave deve ter pelo menos 32 caracteres.';return;}
+    if(key.length<8){$('authError').textContent='A chave deve ter pelo menos 8 caracteres.';return;}
     const b=$('authSubmit');
     b.disabled=true;b.textContent='A verificar…';
     try{
       const r=await fetch(API+'/admin/diagnostics',{method:'GET',headers:{'x-admin-key':key,'Accept':'application/json'},cache:'no-store'});
-      if(r.status===503)throw new Error('Administração não configurada no servidor (falta ITACHI_ADMIN_IMPORT_KEY com ≥ 32 caracteres).');
+      if(r.status===503)throw new Error('Administração não configurada no servidor (falta ITACHI_ADMIN_IMPORT_KEY com 8 caracteres ou mais).');
       if(r.status===403)throw new Error('Chave administrativa inválida.');
       if(r.status===429){let m='';try{const jj=await r.json();m=jj.error||jj.message||'';if(jj.retryAfterSec)m+=' Tenta novamente em '+Math.ceil(jj.retryAfterSec/60)+' min.';}catch{}throw new Error(m||'Demasiadas tentativas. Aguarda alguns minutos.');}
       if(!r.ok)throw new Error('Falha ao verificar chave (HTTP '+r.status+').');
