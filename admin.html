@@ -391,6 +391,7 @@ tr:last-child td{border-bottom:0}
         <div class="card"><h2>Mensagens</h2><div class="stat" id="aiMsgs">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Perguntas dos comerciantes</p></div>
         <div class="card"><h2>Requisições</h2><div class="stat" id="aiReqs">—</div><p id="aiErrs" style="color:var(--muted);font-size:11.5px;margin:0">Pedidos ao fornecedor</p></div>
       </div>
+      <div class="card" style="margin-top:16px"><h2>Por origem (onde a IA gasta)</h2><div id="aiKinds" class="empty">—</div></div>
       <div class="card" style="margin-top:16px"><h2>Por dia</h2><div id="aiDaily" class="empty">—</div></div>
       <div class="card" style="margin-top:16px"><h2>Por comerciante (maior gasto primeiro)</h2><div id="aiMerch" class="empty">—</div></div>
     </section>
@@ -705,6 +706,7 @@ async function saveGlobalLimit(){
 // Servidor novo: POST /admin/accounts/reset-pin {phone,newPin} -> {ok}
 /* ===== IA (rota nova: GET /admin/ai/usage?days=N) ===== */
 const nf=n=>Number(n||0).toLocaleString('pt-PT');
+const AI_KIND={support:'Suporte no APK',site:'Assistente do site',ussd:'Leitura USSD (transferências)',admin:'Comandos IA no WhatsApp',sales:'Atendimento e vendas',ocr:'Comprovativos (imagens)',other:'Outros'};
 async function loadAi(){
   const days=$('aiDays').value;
   try{
@@ -716,12 +718,15 @@ async function loadAi(){
     $('aiTokensDetail').textContent=nf(t.inputTokens)+' entrada · '+nf(t.outputTokens)+' saída'+(t.cachedTokens?' · '+nf(t.cachedTokens)+' em cache':'');
     $('aiMsgs').textContent=nf(t.messages);$('aiReqs').textContent=nf(t.requests);
     $('aiErrs').textContent=t.errors?nf(t.errors)+' com erro':'Pedidos ao fornecedor';
+    const kd=Array.isArray(j.byKind)?j.byKind:[],kmax=Math.max(1,...kd.map(x=>x.costUsd||0));
+    $('aiKinds').className=kd.length?'':'empty';
+    $('aiKinds').innerHTML=kd.length?'<table><thead><tr><th>Origem</th><th>Requisições</th><th>Tokens</th><th>Valor (US$)</th><th></th></tr></thead><tbody>'+kd.map(x=>'<tr><td>'+esc(AI_KIND[x.kind]||x.kind||'—')+'</td><td class="mono">'+nf(x.requests)+(x.errors?' <span class="tag">'+nf(x.errors)+' erros</span>':'')+'</td><td class="mono">'+nf(x.totalTokens)+'</td><td class="mono">'+Number(x.costUsd||0).toFixed(4)+'</td><td style="width:90px"><div style="background:rgba(255,255,255,.07);border-radius:6px;height:8px"><div style="width:'+Math.round((x.costUsd||0)/kmax*100)+'%;height:8px;border-radius:6px;background:var(--gold)"></div></div></td></tr>').join('')+'</tbody></table>':'O servidor ainda não separa o consumo por origem.';
     const d=Array.isArray(j.byDay)?j.byDay:[],max=Math.max(1,...d.map(x=>x.totalTokens||0));
     $('aiDaily').className=d.length?'':'empty';
     $('aiDaily').innerHTML=d.length?d.map(x=>'<div style="display:grid;grid-template-columns:90px 1fr 150px;gap:10px;align-items:center;font-size:12px;margin:5px 0"><span class="mono">'+esc(String(x.date).slice(0,10))+'</span><div style="background:rgba(255,255,255,.07);border-radius:6px;height:10px"><div style="width:'+Math.round((x.totalTokens||0)/max*100)+'%;height:10px;border-radius:6px;background:var(--gold)"></div></div><span class="mono">'+nf(x.totalTokens)+' tk · US$ '+Number(x.costUsd||0).toFixed(4)+'</span></div>').join(''):'Sem consumo neste período.';
     const m=Array.isArray(j.byMerchant)?j.byMerchant:[];
     $('aiMerch').className=m.length?'':'empty';
-    $('aiMerch').innerHTML=m.length?'<table><thead><tr><th>Número</th><th>Mensagens</th><th>Requisições</th><th>Tokens</th><th>Valor (US$)</th></tr></thead><tbody>'+m.map(x=>'<tr><td class="mono">'+esc(x.phone||'—')+'</td><td>'+nf(x.messages)+'</td><td>'+nf(x.requests)+'</td><td>'+nf(x.totalTokens)+'</td><td>'+Number(x.costUsd||0).toFixed(4)+'</td></tr>').join('')+'</tbody></table>':'Sem consumo neste período.';
+    $('aiMerch').innerHTML=m.length?'<table><thead><tr><th>Número</th><th>Mensagens</th><th>Requisições</th><th>Tokens</th><th>Valor (US$)</th><th>Mais gasta em</th></tr></thead><tbody>'+m.map(x=>'<tr><td class="mono">'+esc(x.phone||'—')+'</td><td>'+nf(x.messages)+'</td><td>'+nf(x.requests)+'</td><td>'+nf(x.totalTokens)+'</td><td>'+Number(x.costUsd||0).toFixed(4)+'</td><td>'+esc(AI_KIND[x.topKind]||x.topKind||'—')+'</td></tr>').join('')+'</tbody></table>':'Sem consumo neste período.';
   }catch(e){
     $('aiNote').innerHTML=(e.status===401||e.status===404||e.status===405)?'<div class="notice">O servidor ainda não tem a rota <span class="mono">/admin/ai/usage</span>. Até ser publicada, o consumo só aparece nos logs do servidor.</div>':'<div class="notice">'+esc(e.message)+'</div>';
   }
