@@ -1825,16 +1825,28 @@ document.addEventListener('click',e=>{
 async function loadPayInfo(){
   const el=$('payInfoArea'),provider=$('payProvider').value;
   $('verifyProvider').value=provider;
-  if(!subPlan){el.innerHTML='';return;}
+  if(!subPlan){el.innerHTML='<div class="portal-hint">Escolhe um plano para ver os números de pagamento.</div>';return;}
   el.innerHTML='<div class="portal-hint">A consultar…</div>';
-  try{
-    const j=await api('/app/subscription/checkout','POST',{provider,planId:subPlan.id});
-    const name=provider==='mpesa'?'M-Pesa':'e-Mola';
-    el.innerHTML='<div class="portal-note"><b>Como pagar</b><br>'
-      +'1. Abre o '+safe(name)+' e faz uma transferência para <b class="mono">'+safe(j.receiver||'—')+'</b><br>'
-      +'2. Valor exacto: <b class="mono">'+safe(money(j.plan?.priceCents??subPlan.priceCents))+'</b><br>'
-      +'3. Guarda a SMS de confirmação e usa o passo 2 ao lado.</div>';
-  }catch(e){el.innerHTML='<div class="portal-hint" style="color:var(--rose)">'+safe(errorMessage(e))+'</div>';}
+  const names={mpesa:'M-Pesa',emola:'e-Mola'};
+  const res=await Promise.all(['mpesa','emola'].map(p=>api('/app/subscription/checkout','POST',{provider:p,planId:subPlan.id}).then(j=>({p,j}),e=>({p,e}))));
+  const price=res.find(r=>r.j)?.j.plan?.priceCents??subPlan.priceCents;
+  let h='<div class="portal-note"><b>Como pagar</b><br>Transfere o valor exacto <b class="mono">'+safe(money(price))+'</b> para um dos números abaixo:</div><div style="display:grid;gap:10px;margin-top:10px">';
+  for(const r of res){
+    const sel=r.p===provider;
+    h+='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;border:1px solid '+(sel?'var(--gold)':'var(--border)')+';background:var(--panel-2)">'
+      +'<div style="min-width:70px;font-weight:800">'+safe(names[r.p])+'</div>';
+    if(r.j&&r.j.receiver){
+      h+='<input readonly class="mono" id="recv_'+r.p+'" value="'+safe(r.j.receiver)+'" style="flex:1;min-width:130px" onclick="this.select()" aria-label="Número '+safe(names[r.p])+'">'
+        +'<button type="button" class="btn" data-p="'+r.p+'" onclick="copyReceiver(this.dataset.p,this)">Copiar</button>';
+    }else h+='<div class="portal-hint" style="flex:1;margin:0;color:var(--rose)">'+safe(r.e?errorMessage(r.e):'Número indisponível. Fala com o suporte.')+'</div>';
+    h+='</div>';
+  }
+  el.innerHTML=h+'</div><div class="portal-hint" style="margin-top:10px">Depois de pagar, guarda a SMS de confirmação e usa o passo 2 ao lado.</div>';
+}
+async function copyReceiver(p,btn){
+  const v=($('recv_'+p)||{}).value||'';
+  try{await navigator.clipboard.writeText(v);}catch(_){const i=$('recv_'+p);if(i){i.select();try{document.execCommand('copy');}catch(__){}}}
+  if(btn){const t=btn.textContent;btn.textContent='Copiado ✓';setTimeout(()=>{btn.textContent=t;},1500);}
 }
 
 // Tenta extrair a referência de uma SMS colada (M-Pesa: "Confirmado XXXXXXXXXX"; e-Mola: "ID da transacao: …")
