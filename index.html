@@ -585,7 +585,17 @@ tbody tr:hover{background:#151922}
     <div><div class="eyebrow">WhatsApp</div><h1>Grupos comerciais</h1><p>Grupos configurados no servidor.</p></div>
     <button class="btn" onclick="loadGroups()">↻ Actualizar</button>
   </div>
-  <div class="card" id="groupsArea"></div>
+  <div class="portal-note">Só os grupos <b>activos</b> recebem pedidos do bot. Modo <b>Vendas</b>: o bot vende aos clientes do grupo; <b>Fornecimento</b>: grupo de fornecedor; <b>Normal</b>: sem vendas automáticas.</div>
+  <div class="card">
+    <div class="card-title">Adicionar grupo</div>
+    <div class="portal-form">
+      <label class="portal-field">JID do grupo<input id="newGroupJid" autocomplete="off" placeholder="1203630xxxxxxxxx@g.us"></label>
+      <label class="portal-field">Nome (opcional)<input id="newGroupName" maxlength="80" autocomplete="off" placeholder="Ex.: Clientes Maputo"></label>
+      <label class="portal-field">Modo<select id="newGroupMode"><option value="vendas">Vendas</option><option value="fornecimento">Fornecimento</option><option value="normal">Normal</option></select></label>
+    </div>
+    <div class="portal-actions"><button class="btn primary" onclick="addGroup()">Adicionar e activar</button></div>
+  </div>
+  <div class="card" id="groupsArea" style="margin-top:16px"></div>
 </section>
 
 <section class="page" id="page-whatsapp">
@@ -1202,15 +1212,46 @@ document.addEventListener('click',e=>{
   if(list[idx])editProduct(list[idx]);
 });
 
+const groupModes={vendas:'Vendas',fornecimento:'Fornecimento',normal:'Normal'};
 async function loadGroups(){
   busy('groupsArea');
   try{
-    const j=await api('/groups');const list=j.groups||[];
-    if(!Array.isArray(list))throw Error('Formato inesperado.');
-    if(!list.length){busy('groupsArea','Sem grupos configurados.');return;}
-    $('groupsArea').innerHTML=list.map(g=>'<div class="group-row"><div><b>'+safe(g.name||g.subject||'Grupo')+'</b><div class="mono" style="margin-top:4px">'+safe(g.groupJid||g.jid||'—')+'</div></div><span class="status '+(g.enabled===true?'ok':'wait')+'">'+(g.enabled===true?'Activo':g.enabled===false?'Desactivado':'—')+'</span></div>').join('');
+    const [g,pr]=await Promise.all([api('/groups'),api('/app/products?includeDisabled=true').catch(()=>({products:[]}))]);
+    const list=Array.isArray(g.groups)?g.groups:[];
+    const counts={};(pr.products||[]).forEach(x=>{const k=x.groupJid||'*';counts[k]=(counts[k]||0)+1;});
+    if(!list.length){busy('groupsArea','Sem grupos configurados. Adiciona o primeiro acima.');return;}
+    $('groupsArea').innerHTML=list.map(gr=>{
+      const jid=gr.groupJid||gr.jid||'',on=gr.enabled===true,mode=gr.mode||'vendas',c=counts[jid]||0;
+      return '<div class="group-row"><div style="min-width:0"><b>'+safe(gr.name||'Grupo sem nome')+'</b>'
+        +'<div class="mono" style="margin-top:4px;overflow-wrap:anywhere">'+safe(jid)+'</div>'
+        +'<div class="muted" style="font-size:11px;margin-top:3px">'+c+' produto(s) no catálogo</div></div>'
+        +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'
+        +'<select class="grp-mode" data-jid="'+safe(jid)+'" data-enabled="'+on+'" style="width:auto;padding:7px 10px;font-size:12px">'
+        +Object.keys(groupModes).map(m=>'<option value="'+m+'"'+(m===mode?' selected':'')+'>'+groupModes[m]+'</option>').join('')+'</select>'
+        +'<span class="status '+(on?'ok':'wait')+'">'+(on?'Activo':'Desactivado')+'</span>'
+        +'<button class="btn small grp-toggle '+(on?'ghost':'primary')+'" data-jid="'+safe(jid)+'" data-enabled="'+on+'">'+(on?'Desactivar':'Activar')+'</button>'
+        +'</div></div>';
+    }).join('');
   }catch(e){fail('groupsArea',errorMessage(e));}
 }
+async function saveGroup(body){
+  try{await api('/groups','POST',body);toast('Grupo actualizado.');await loadGroups();}
+  catch(e){toast(errorMessage(e));await loadGroups();}
+}
+async function addGroup(){
+  const jid=$('newGroupJid').value.trim(),name=$('newGroupName').value.trim();
+  if(!/^[0-9-]{5,80}@g\.us$/.test(jid)){toast('JID inválido. Formato: 1203630xxxxxxxxx@g.us');return;}
+  const body={groupJid:jid,enabled:true,mode:$('newGroupMode').value};if(name)body.name=name;
+  await saveGroup(body);$('newGroupJid').value='';$('newGroupName').value='';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.grp-toggle');if(!b)return;
+  saveGroup({groupJid:b.dataset.jid,enabled:b.dataset.enabled!=='true'});
+});
+document.addEventListener('change',e=>{
+  const sel=e.target.closest('.grp-mode');if(!sel)return;
+  saveGroup({groupJid:sel.dataset.jid,enabled:sel.dataset.enabled==='true',mode:sel.value});
+});
 
 let pairingPollTimer=null;
 let currentPairingCode='';
@@ -1291,11 +1332,16 @@ async function copyPairingCode(){
 async function loadWhatsApp(){
   busy('whatsappArea');
   try{
-    let w=dashboard?.whatsapp;
-    if(!w){const j=await api('/api/v4/dashboard');w=j.whatsapp||{};}
+    const w=await api('/whatsapp/status');
+    const lbl={connected:'Ligado',idle:'Desligado (sessão guardada)',not_configured:'Não configurado',pairing_code:'A aguardar código',awaiting_pairing:'A aguardar emparelhamento',pairing_failed:'Falha no emparelhamento',pairing_expired:'Código expirado',disconnected:'Desligado',connecting:'A ligar…',reconnecting:'A reconectar…'};
     $('whatsappArea').innerHTML=
-      summaryRow('◉','Ligação',text(w.status||w.state||'—'))+
-      summaryRow('▦','Grupos','Consulta na secção Grupos.');
+      '<div style="margin-bottom:10px"><span class="status '+(w.connected?'ok':(w.status==='not_configured'||w.status==='disconnected'?'fail':'wait'))+'">'+safe(lbl[w.status]||w.status||'—')+'</span></div>'
+      +(w.phone?summaryRow('◈','Número',String(w.phone)):'')
+      +(w.name?summaryRow('◉','Nome da conta',String(w.name)):'')
+      +(w.updatedAt?summaryRow('◷','Actualizado',timeAgo(w.updatedAt)):'')
+      +(w.reconnectCount?summaryRow('↻','Reconexões',String(w.reconnectCount)):'')
+      +(w.lastError?summaryRow('⚠','Último erro',String(w.lastError)):'')
+      +(w.connected?'<div class="portal-hint">O bot está activo. Define os grupos em <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'groups\');return false">Grupos</a>.</div>':'<div class="portal-hint">Para ligar, introduz o número no cartão ao lado.</div>');
   }catch(e){fail('whatsappArea',errorMessage(e));}
 
   try{
@@ -1383,8 +1429,9 @@ async function creditWallet(){
     if(reference.length<4)throw Error('Referência inválida.');
     if(!confirm('Verificar e creditar?'))return;
     el.textContent='A confirmar…';
-    await api('/wallet/redeem','POST',{customerJid,provider,reference});
-    el.textContent='Carteira actualizada.';
+    const r=await api('/wallet/redeem','POST',{customerJid,provider,reference});
+    el.innerHTML=r.duplicate?summaryRow('▤','Já creditado','Este comprovativo já tinha sido usado. Saldo: '+money(r.balanceCents)):summaryRow('₥','Creditado',money(r.creditedCents)+' · novo saldo '+money(r.balanceCents));
+    $('creditRef').value='';
   }catch(e){el.textContent=errorMessage(e);}
 }
 
