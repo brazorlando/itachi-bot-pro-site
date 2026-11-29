@@ -1419,6 +1419,15 @@ async function loadGroups(refresh){
   }catch(e){$('groupsInfo').innerHTML='';fail('groupsArea',errorMessage(e));}
 }
 document.addEventListener('click',e=>{const d=e.target.closest('.grp-detail');if(d)openGroupDetail(d.dataset.jid);});
+// Servidor: GET /groups/:jid/foto -> {ok, groupJid, dataUrl:"data:image/jpeg;base64,..."|null} (cache 6 h)
+async function loadGroupPhoto(jid){
+  try{
+    const j=await api('/groups/'+encodeURIComponent(jid)+'/foto');
+    const el=$('gdPhoto');
+    if(el&&typeof j.dataUrl==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(j.dataUrl))
+      el.innerHTML='<img alt="Foto do grupo" src="'+j.dataUrl+'" style="width:84px;height:84px;border-radius:14px;object-fit:cover;border:1px solid var(--border);margin-bottom:12px">';
+  }catch(_){/* sem foto ou servidor antigo: ignora */}
+}
 async function openGroupDetail(jid){
   const box=$('groupDetail');box.style.display='block';
   $('gdTitle').textContent='Grupo';$('gdBody').innerHTML='<div class="portal-hint">A consultar o WhatsApp…</div>';
@@ -1430,7 +1439,7 @@ async function openGroupDetail(jid){
     const yn=v=>v===true?'Sim':v===false?'Não':'—';
     const parts=Array.isArray(g.participants)?g.participants:[];
     $('gdBody').innerHTML=
-      (g.description?'<div class="portal-hint" style="white-space:pre-wrap">'+safe(g.description)+'</div>':'')
+      '<div id="gdPhoto"></div>'+(g.description?'<div class="portal-hint" style="white-space:pre-wrap">'+safe(g.description)+'</div>':'')
       +summaryRow('◎','Membros',String(g.size??'—')+(g.adminsCount!=null?' · '+g.adminsCount+' admin(s)':''))
       +summaryRow('◈','Dono',g.ownerPhone?String(g.ownerPhone):'—')
       +summaryRow('◷','Criado em',g.createdAt?dateFmt(g.createdAt):'—')
@@ -1438,6 +1447,7 @@ async function openGroupDetail(jid){
       +summaryRow('▤','Só admins escrevem',yn(g.onlyAdminsSend))
       +(parts.length?'<div class="card-title" style="margin:14px 0 8px">Membros ('+parts.length+')</div><div class="table-wrap" style="max-height:320px;overflow:auto"><table><thead><tr><th>Número</th><th>Função</th></tr></thead><tbody>'
         +parts.slice(0,300).map(x=>'<tr><td class="mono">'+safe(x.phone||'—')+'</td><td>'+safe(x.admin==='superadmin'?'Dono':x.admin==='admin'?'Admin':'Membro')+'</td></tr>').join('')+'</tbody></table></div>':'');
+    loadGroupPhoto(jid);
   }catch(e){
     const m=errorMessage(e);
     $('gdBody').innerHTML='<div class="portal-hint" style="color:var(--rose)">'+safe(/rota nao encontrada/i.test(m)?'Esta função precisa da actualização do servidor (ainda não publicada).':m)+'</div>';

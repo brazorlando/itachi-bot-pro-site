@@ -168,6 +168,11 @@ body.authed .hd-title{display:block}
         <div class="card"><h2>Executores</h2><div class="stat" id="metricDevices">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">APKs ligadas agora</p></div>
         <div class="card"><h2>WhatsApp</h2><div class="stat" id="metricWhatsApp">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Sessões ligadas / total</p></div>
         <div class="card"><h2>Servidor</h2><div class="stat" id="metricUptime">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Tempo ligado</p></div>
+        <div class="card"><h2>Comerciantes</h2><div class="stat" id="metricMerchants">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Contas registadas</p></div>
+        <div class="card"><h2>Assinaturas</h2><div class="stat" id="metricSubs">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Activas agora</p></div>
+        <div class="card"><h2>Pedidos</h2><div class="stat" id="metricOrders">—</div><p id="metricOrdersDetail" style="color:var(--muted);font-size:11.5px;margin:0">Total</p></div>
+        <div class="card"><h2>Aparelhos</h2><div class="stat" id="metricDevTotal">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Registados</p></div>
+        <div class="card"><h2>Planos</h2><div class="stat" id="metricPlans">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Disponíveis · <a href="/planos-admin" style="color:var(--gold)">gerir</a></p></div>
         <div class="card wide">
           <h2>Administração de contas</h2>
           <p>Consultar e gerir comerciantes, verificar contas e activar subscrições. Todas as acções dependem do backend e ficam registadas no servidor.</p>
@@ -300,6 +305,17 @@ async function loadOverview(){
     $('metricDevices').textContent=d.executor?.connectedDevices??'—';
     $('metricWhatsApp').textContent=d.whatsapp?(d.whatsapp.connected??0)+' / '+(d.whatsapp.sessions??0):'—';
     $('metricUptime').textContent=Number.isFinite(up)?(up>=86400?Math.floor(up/86400)+'d ':'')+Math.floor(up%86400/3600)+'h '+Math.floor(up%3600/60)+'m':'—';
+    // Servidor novo: GET /admin/overview. Servidor antigo: os cartões ficam em "—".
+    try{
+      const o=await adminFetch('/admin/overview');
+      $('metricMerchants').textContent=o.merchantsTotal??'—';
+      $('metricSubs').textContent=o.activeSubscriptions??'—';
+      $('metricOrders').textContent=o.ordersTotal??'—';
+      $('metricDevTotal').textContent=o.devicesTotal??'—';
+      $('metricPlans').textContent=o.plans??'—';
+      const st=o.ordersByStatus&&typeof o.ordersByStatus==='object'?Object.entries(o.ordersByStatus).map(([k,v])=>k+': '+v).join(' · '):'';
+      if(st)$('metricOrdersDetail').textContent=st;
+    }catch(_){}
     const ok=d.database?.ok!==false;
     $('serverHealth').textContent=ok?'Base de dados OK':'Base de dados em falha';
     $('serverHealth').className='tag '+(ok?'ready':'fail');
