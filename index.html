@@ -1345,7 +1345,7 @@ function renderOrdersTable(){
   area.innerHTML=statusChips(f)+(unknownN?'<div class="portal-note" style="margin:0 0 12px">'+unknownN+' pedido(s) em verificação precisam da tua decisão. <a href="#" style="color:var(--gold);font-weight:700" onclick="navigate(\'unknown\');return false">Resolver agora →</a></div>':'')
     +'<div class="portal-hint" style="margin:0 0 8px">'+list.length+' pedido(s) (os mais recentes, até 100).</div>'
     +'<div class="table-wrap"><table><thead><tr><th>Referência</th><th>Destino</th><th>Qtd</th><th>Estado</th><th>Data</th></tr></thead><tbody>'
-    +list.map(o=>'<tr class="order-row" data-order-id="'+safe(o.id||'')+'" style="cursor:pointer" title="Ver histórico"><td class="mono">'+safe(String(o.id||o.pedidoId||'—').slice(0,18))+'</td><td>'+safe(o.destination||o.numero||'—')+'</td><td class="mono">'+safe(o.quantityMB??o.quantity_mb??o.quantidadeMB??'—')+' MB</td><td>'+statusBadge(o.status||o.estado)+'</td><td>'+safe(dateTimeFmt(o.createdAt||o.created_at))+'</td></tr>').join('')
+    +list.map(o=>'<tr class="order-row" data-order-id="'+safe(o.id||'')+'" style="cursor:pointer" title="Ver histórico"><td class="mono">'+safe(String(o.id||o.pedidoId||'—').slice(0,18))+'</td><td>'+safe(o.destination||o.numero||'—')+(o.source==='sms_paid'?' <span class="status wait" style="font-size:10px;padding:1px 6px">SMS</span>':'')+'</td><td class="mono">'+safe(o.quantityMB??o.quantity_mb??o.quantidadeMB??'—')+' MB</td><td>'+statusBadge(o.status||o.estado)+'</td><td>'+safe(dateTimeFmt(o.createdAt||o.created_at))+'</td></tr>').join('')
     +'</tbody></table></div>';
 }
 function toggleNewOrder(){
@@ -1484,7 +1484,7 @@ async function loadDevices(){
       if(!isWeb){
         if(fns===null)fnHtml='<div class="portal-hint" style="margin-top:10px">APK antigo (usa modo): <b>'+safe(modes[mode]||mode)+'</b></div>';
         else{
-          const chips=fns.map(f=>'<span class="status ok" style="margin:2px 4px 2px 0">'+safe(FN[f]||f)+'</span>').concat(d.sms===true||fns.includes('sms')?['<span class="status ok" style="margin:2px 4px 2px 0">Receber SMS de pagamento</span>']:[]).filter((v,i,a)=>a.indexOf(v)===i);
+          const chips=fns.map(f=>'<span class="status ok" style="margin:2px 4px 2px 0">'+safe(f==='smsvendas'?'Vendas por SMS'+(d.sms_sim?' (SIM '+d.sms_sim+')':''):(FN[f]||f))+'</span>').concat(d.sms===true||fns.includes('sms')?['<span class="status ok" style="margin:2px 4px 2px 0">Receber SMS de pagamento</span>']:[]).filter((v,i,a)=>a.indexOf(v)===i);
           fnHtml='<div style="margin-top:10px"><span style="font-size:11px;color:var(--muted)">Ligado neste telemóvel</span><div>'+(fns.length?chips.join(''):'<span class="status fail">Nada ligado neste telemóvel</span>')+'</div></div>'
             +'<div class="portal-hint" style="margin-top:8px">As funções ligam-se no próprio telemóvel (Automação USSD).</div>';
         }
