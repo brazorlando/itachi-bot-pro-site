@@ -415,6 +415,7 @@ tr:last-child td{border-bottom:0}
       <div class="page-head"><div><div class="eyebrow">Clientes</div><h1>CRM e visitas</h1><p>Quem visita o site, quantos se registam e quem precisa de contacto.</p></div>
         <div class="row" style="flex:none"><select id="crDays" onchange="loadCrm()" style="min-height:40px"><option value="1">Hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select><button class="btn" onclick="loadCrm()">Actualizar</button></div></div>
       <div id="crNote"></div>
+      <div class="notice">Os visitantes únicos só se mantêm entre reinícios do servidor se definires <span class="mono">ITACHI_ANALYTICS_SALT</span> (um texto longo qualquer) no .env do servidor. Não é guardado IP nem aparelho; as visitas ficam 180 dias.</div>
       <div class="grid">
         <div class="card"><h2>Visitas</h2><div class="stat" id="crVisits">—</div><p id="crToday" style="color:var(--muted);font-size:11.5px;margin:0">No período</p></div>
         <div class="card"><h2>Visitantes únicos</h2><div class="stat" id="crUnique">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Pessoas diferentes</p></div>
