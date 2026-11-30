@@ -1460,6 +1460,17 @@ async function loadDevices(){
       const sim=v=>v!=null?num(v)+' MB':'—';
       const mode=d.mode||'normal';
       const modes={normal:'Normal',special:'Especial',sms:'SMS'};
+      const FN={mb:'Megas (avulso)',stock:'GB (fornecimento)',semanal:'Megas semanais',mensal:'Megas mensais',ilimitado_semanal:'Ilimitado semanal',ilimitado_mensal:'Ilimitado mensal',credito:'Crédito (MT)'};
+      const fns=Array.isArray(d.funcoes)?d.funcoes:null;
+      let fnHtml='';
+      if(!isWeb){
+        if(fns===null)fnHtml='<div class="portal-hint" style="margin-top:10px">APK antigo (usa modo): <b>'+safe(modes[mode]||mode)+'</b></div>';
+        else{
+          const chips=fns.map(f=>'<span class="status ok" style="margin:2px 4px 2px 0">'+safe(FN[f]||f)+'</span>').concat(d.sms===true||fns.includes('sms')?['<span class="status ok" style="margin:2px 4px 2px 0">Receber SMS de pagamento</span>']:[]).filter((v,i,a)=>a.indexOf(v)===i);
+          fnHtml='<div style="margin-top:10px"><span style="font-size:11px;color:var(--muted)">Ligado neste telemóvel</span><div>'+(fns.length?chips.join(''):'<span class="status fail">Nada ligado neste telemóvel</span>')+'</div></div>'
+            +'<div class="portal-hint" style="margin-top:8px">As funções ligam-se no próprio telemóvel (Automação USSD).</div>';
+        }
+      }
       const state=!enabled?['fail','Desactivado']:!approved?['wait','Por aprovar']:online?['ok','Online']:['wait','Offline'];
       return '<div class="device">'
         +'<div class="device-top"><div class="device-symbol">'+(isWeb?'◫':'▣')+'</div><span class="status '+state[0]+'">'+state[1]+'</span></div>'
@@ -1468,14 +1479,11 @@ async function loadDevices(){
         +'<div class="device-meta">'
         +'<div><span>ID</span><b>'+safe(String(id||'—').slice(0,16))+'</b></div>'
         +'<div><span>Visto</span><b>'+safe(d.heartbeat_at?timeAgo(d.heartbeat_at):'nunca')+'</b></div>'
-        +(isWeb?'':'<div><span>Modo</span><span class="device-mode">'+safe(modes[mode]||mode)+'</span></div>'
-          +'<div><span>SIM 1</span><b>'+safe(sim(d.sim1))+'</b></div>'
+        +(isWeb?'':'<div><span>SIM 1</span><b>'+safe(sim(d.sim1))+'</b></div>'
           +'<div><span>SIM 2</span><b>'+safe(sim(d.sim2))+'</b></div>'
           +'<div><span>Em execução</span><b>'+safe(d.assigned_count??0)+'</b></div>')
         +'</div>'
-        +(isWeb||!id?'':'<div class="device-actions">'
-          +Object.keys(modes).map(m=>'<button class="btn small '+(m===mode?'primary':'ghost')+' device-mode-btn" data-device-id="'+safe(id)+'" data-mode="'+m+'"'+(m===mode?' disabled':'')+'>'+modes[m]+'</button>').join('')
-          +'</div>')
+        +fnHtml
         +(id&&!isCurrent?'<div class="device-actions">'
           +(approved?'':'<button class="btn small primary dev-act" data-act="approve" data-device-id="'+safe(id)+'">Aprovar</button>')
           +(isWeb?'':'<button class="btn small ghost dev-act" data-act="rename" data-device-id="'+safe(id)+'" data-label="'+safe(d.label||'')+'">Renomear</button>')
