@@ -131,6 +131,7 @@ tr:last-child td{border-bottom:0}
     <button class="selected" data-panel="overview" data-title="Visão geral"><span class="ico">◈</span> Visão geral</button>
     <button data-panel="server" data-title="Servidor"><span class="ico">▣</span> Servidor</button>
     <button data-panel="ussd" data-title="Fluxos USSD"><span class="ico">☎</span> Fluxos USSD</button>
+    <button data-panel="crm" data-title="CRM e visitas"><span class="ico">◎</span> CRM</button>
     <button data-panel="sales" data-title="Vendas e carteiras"><span class="ico">▥</span> Vendas</button>
     <button data-panel="merchants" data-title="Comerciantes"><span class="ico">☷</span> Comerciantes</button>
     <button data-panel="plans" data-title="Planos de assinatura"><span class="ico">◇</span> Planos</button>
@@ -409,6 +410,29 @@ tr:last-child td{border-bottom:0}
       <div id="usCards"></div>
     </section>
 
+    <!-- ===== CRM ===== -->
+    <section class="panel" id="panel-crm">
+      <div class="page-head"><div><div class="eyebrow">Clientes</div><h1>CRM e visitas</h1><p>Quem visita o site, quantos se registam e quem precisa de contacto.</p></div>
+        <div class="row" style="flex:none"><select id="crDays" onchange="loadCrm()" style="min-height:40px"><option value="1">Hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select><button class="btn" onclick="loadCrm()">Actualizar</button></div></div>
+      <div id="crNote"></div>
+      <div class="grid">
+        <div class="card"><h2>Visitas</h2><div class="stat" id="crVisits">—</div><p id="crToday" style="color:var(--muted);font-size:11.5px;margin:0">No período</p></div>
+        <div class="card"><h2>Visitantes únicos</h2><div class="stat" id="crUnique">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Pessoas diferentes</p></div>
+        <div class="card"><h2>Registos</h2><div class="stat" id="crReg">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Contas criadas</p></div>
+        <div class="card"><h2>Subscritores</h2><div class="stat" id="crSub">—</div><p style="color:var(--muted);font-size:11.5px;margin:0">Com assinatura activa</p></div>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Funil</h2><div id="crFunnel" class="empty">—</div></div>
+      <div class="card" style="margin-top:16px"><h2>Visitas por dia</h2><div id="crDaily" class="empty">—</div></div>
+      <div class="grid" style="margin-top:16px">
+        <div class="card"><h2>Páginas mais vistas</h2><div id="crPages" class="empty">—</div></div>
+        <div class="card"><h2>De onde vêm</h2><div id="crRefs" class="empty">—</div></div>
+        <div class="card"><h2>Aparelhos</h2><div id="crDev" class="empty">—</div></div>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Clientes a contactar</h2>
+        <div class="row" style="margin-bottom:10px"><select id="crSeg" onchange="loadCrmLeads()" style="min-height:40px"><option value="expired">Assinatura expirada</option><option value="none">Registaram mas nunca assinaram</option><option value="unverified">Sem verificar o número</option><option value="active">Activos (a expirar primeiro)</option></select></div>
+        <div id="crLeads" class="empty">—</div></div>
+    </section>
+
     <!-- ===== VENDAS ===== -->
     <section class="panel" id="panel-sales">
       <div class="page-head"><div><div class="eyebrow">Negócio</div><h1>Vendas e carteiras</h1><p>Saldo total das carteiras dos clientes de todos os comerciantes, vendas totais e o ranking de quem mais vendeu.</p></div>
@@ -523,7 +547,7 @@ async function verifyOwner(){
     $('locked').hidden=true;
     $('adminContent').hidden=false;document.body.classList.add('authed');
     await Promise.all([loadOverview(),loadDiagnostics()]);
-    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadSales();loadUssd();loadApk();openFromHash();
+    loadPlans();loadSettings();loadAi();loadRefSettings();loadRefs();loadMerchants(true);loadSales();loadCrm();loadUssd();loadApk();openFromHash();
   }catch(e){
     // Só apaga a chave se o servidor a recusou; erros de rede/502 mantêm a sessão
     if(e.status===401||e.status===403)clearAdminKey();
@@ -895,6 +919,40 @@ async function resetUssdOne(k){
   if(!confirm('Repor este fluxo para o padrão?'))return;
   try{await adminFetch('/admin/ussd-flows/reset?type='+encodeURIComponent(k),'POST',{type:k});usRender(await adminFetch('/admin/ussd-flows?t='+Date.now()));}
   catch(e){$('usNote').innerHTML='<div class="notice">'+esc(e.message)+'</div>';}
+}
+/* ===== CRM (rotas: GET /admin/analytics?days=, GET /admin/merchants) ===== */
+function crBars(id,rows,empty){
+  const el=$(id),max=Math.max(1,...rows.map(r=>r.v||0));
+  el.className=rows.length?'':'empty';
+  el.innerHTML=rows.length?rows.map(r=>'<div style="display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:12px;margin:6px 0"><div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(r.l||'—')+'</div><div style="background:rgba(255,255,255,.07);border-radius:6px;height:6px;margin-top:3px"><div style="width:'+Math.round((r.v||0)/max*100)+'%;height:6px;border-radius:6px;background:var(--gold)"></div></div></div><span class="mono" style="text-align:right">'+nf(r.v)+'</span></div>').join(''):empty;
+}
+async function loadCrm(){
+  loadCrmLeads();
+  try{
+    const j=await adminFetch('/admin/analytics?days='+encodeURIComponent($('crDays').value)),v=j.visits||{},f=j.funnel||{};
+    $('crNote').innerHTML='';
+    $('crVisits').textContent=nf(v.total);$('crToday').textContent='Hoje: '+nf(v.today);
+    $('crUnique').textContent=nf(v.unique);
+    $('crReg').textContent=nf(f.registered);$('crSub').textContent=nf(f.subscribed);
+    const steps=[['Visitaram o site',f.visitors??v.unique],['Registaram-se',f.registered],['Verificaram o número',f.verified],['Assinaram',f.subscribed]].filter(x=>x[1]!=null),top=Math.max(1,steps[0]?steps[0][1]:1);
+    $('crFunnel').className=steps.length?'':'empty';
+    $('crFunnel').innerHTML=steps.length?steps.map((x,i)=>'<div style="display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;font-size:12.5px;margin:6px 0"><span>'+esc(x[0])+'</span><div style="background:rgba(255,255,255,.07);border-radius:6px;height:10px"><div style="width:'+Math.min(100,Math.round(x[1]/top*100))+'%;height:10px;border-radius:6px;background:var(--gold)"></div></div><span class="mono">'+nf(x[1])+(i?' ('+(steps[i-1][1]?Math.round(x[1]/steps[i-1][1]*100):0)+'%)':'')+'</span></div>').join(''):'—';
+    const d=Array.isArray(j.byDay)?j.byDay:[];
+    crBars('crDaily',d.slice(-31).map(x=>({l:String(x.date).slice(5,10)+' · '+nf(x.unique)+' únicos',v:x.visits})),'Sem visitas neste período.');
+    crBars('crPages',(j.topPages||[]).map(x=>({l:x.path,v:x.visits})),'Sem dados.');
+    crBars('crRefs',(j.referrers||[]).map(x=>({l:x.ref||'Directo',v:x.visits})),'Sem dados.');
+    crBars('crDev',(j.devices||[]).map(x=>({l:({mobile:'Telemóvel',desktop:'Computador',tablet:'Tablet'})[x.kind]||x.kind,v:x.visits})),'Sem dados.');
+  }catch(e){
+    $('crNote').innerHTML=(e.status===404||e.status===405)?'<div class="notice">O servidor ainda não regista visitas (rota <span class="mono">/admin/analytics</span>). Até ser publicada, só a lista de clientes funciona.</div>':'<div class="notice">'+esc(e.message)+'</div>';
+  }
+}
+async function loadCrmLeads(){
+  const seg=$('crSeg').value;
+  try{
+    const j=await adminFetch('/admin/merchants?limit=30&offset=0&status='+encodeURIComponent(seg)+'&sort='+(seg==='active'?'expires':'created')),it=Array.isArray(j.items)?j.items:[];
+    $('crLeads').className=it.length?'':'empty';
+    $('crLeads').innerHTML=it.length?'<table><thead><tr><th>Número</th><th>Assinatura</th><th>Plano</th><th>Pedidos</th><th>Registo</th><th></th></tr></thead><tbody>'+it.map(m=>{const ph=String(m.phone||'').replace(/[^0-9]/g,'');return '<tr><td class="mono">'+esc(m.phone)+'</td><td>'+mcSub(m)+'</td><td>'+esc(m.planName||m.planId||'—')+'</td><td class="mono">'+esc(nf((m.orders||{}).total))+'</td><td class="mono">'+esc(mcDate(m.createdAt))+'</td><td><a class="btn" style="padding:4px 10px" target="_blank" rel="noopener" href="https://wa.me/'+(ph.length===9?'258'+ph:ph)+'">WhatsApp</a></td></tr>';}).join('')+'</tbody></table>':'Ninguém neste grupo.';
+  }catch(e){$('crLeads').className='empty';$('crLeads').textContent=(e.status===404||e.status===405)?'O servidor ainda não tem a lista de comerciantes.':e.message;}
 }
 async function resetPin(){
   const phone=phoneNorm($('rpPhone').value),newPin=$('rpPin').value.trim();

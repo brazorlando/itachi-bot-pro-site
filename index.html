@@ -2167,6 +2167,15 @@ setAuthMode('login');
 })();
 // Actualiza sozinho a cada 60 s as páginas de operação (só com o separador visível)
 setInterval(()=>{if(token&&!document.hidden&&['dashboard','orders','unknown','devices'].includes(currentPage))refreshCurrent();},60000);
+// Contagem de visitas (anónima: só caminho, origem e um id aleatório do navegador)
+(function trackVisit(){
+  try{
+    let sid=localStorage.getItem('itachi_sid');if(!sid){sid=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());localStorage.setItem('itachi_sid',sid);}
+    let ref='';try{ref=document.referrer?new URL(document.referrer).hostname:'';}catch{}
+    if(ref===location.hostname)ref='';
+    fetch(API+'/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:location.pathname,ref,sid,w:window.innerWidth}),keepalive:true}).catch(()=>{});
+  }catch{}
+})();
 // Mantém a sessão ao actualizar a página (token guardado até terminares a sessão ou expirar)
 (async function restoreSession(){
   if(authMode!=='login')return;
