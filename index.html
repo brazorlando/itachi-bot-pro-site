@@ -2128,7 +2128,7 @@ function receiptInput(){
   if(!/^[A-Z0-9.]{5,80}$/.test(reference))throw new Error('Referência inválida. Usa só letras e números (mín. 5), por exemplo ABC1D2EF3G.');
   return {provider,reference};
 }
-const receiptLabel={not_found:'Ainda não encontrado. Confirma a referência e o método; se acabaste de pagar, espera 1–2 minutos e tenta de novo.',pending:'Pagamento recebido, a aguardar confirmação.',verified:'Pagamento confirmado.',consumed:'Este comprovativo já foi utilizado.'};
+const receiptLabel={not_found:'Ainda não confirmado como assinatura. Confirma a referência e o método; se acabaste de pagar, espera 1–2 minutos. Se já usaste esta referência no grupo do WhatsApp, ela foi gasta como saldo de cliente e não serve para a assinatura: paga de novo e não a cola no grupo.',pending:'Pagamento recebido, a aguardar confirmação.',verified:'Pagamento confirmado.',consumed:'Este comprovativo já foi utilizado.'};
 async function checkReceipt(){
   const el=$('paymentResult');el.textContent='A consultar…';
   try{
