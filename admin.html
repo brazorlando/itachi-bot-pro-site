@@ -301,7 +301,7 @@ tr:last-child td{border-bottom:0}
             <div class="field"><label>Estado</label><select id="trEnabled"><option value="0">Desligado</option><option value="1">Ligado</option></select></div>
             <div class="field"><label>Dias de teste</label><input id="trDays" type="number" min="1" max="90" placeholder="7"></div>
           </div>
-          <button class="btn primary" onclick="saveTrial()">Guardar teste grátis</button>
+          <div class="row" style="flex:none"><button class="btn primary" onclick="saveTrial()">Guardar teste grátis</button><button class="btn" onclick="grantTrial()">Dar teste às contas sem assinatura</button></div>
           <div id="trNote" style="margin-top:10px;font-size:12.5px;color:var(--muted)"></div>
         </div>
         <div class="card wide">
@@ -754,6 +754,16 @@ async function saveTrial(){
     if(st.trialEnabled===undefined)$('trNote').textContent='O servidor guardou, mas ainda não conhece o teste grátis (falta publicar a versão nova).';
     else $('trNote').textContent=(st.trialEnabled?'Ligado: cada conta nova recebe '+(st.trialDays??d)+' dia(s) de uso.':'Desligado: as contas novas não recebem teste.');}
   catch(e){$('trNote').textContent='Falha: '+e.message;}
+}
+async function grantTrial(){
+  const d=Number($('trDays').value||7);
+  if(!Number.isInteger(d)||d<1||d>90){$('trNote').textContent='Dias: número inteiro entre 1 e 90.';return;}
+  if(!confirm('Dar '+d+' dia(s) de teste grátis a TODAS as contas já registadas que não têm assinatura activa? Quem já tem assinatura a correr não é alterado.'))return;
+  $('trNote').textContent='A dar teste…';
+  try{
+    const j=await adminFetch('/admin/trial/grant','POST',{days:d,onlyWithoutSubscription:true});
+    $('trNote').textContent=nf(j.granted)+' conta(s) receberam '+nf(j.days??d)+' dia(s) de teste'+(j.expiresAt?' (até '+new Date(j.expiresAt).toLocaleDateString('pt-PT')+')':'')+'.';
+  }catch(e){$('trNote').textContent=(e.status===404||e.status===405)?'O servidor ainda não tem esta função (falta publicar a versão nova).':'Falha: '+e.message;}
 }
 async function saveGlobalLimit(){
   const v=Number($('gLimit').value);
