@@ -1153,10 +1153,14 @@ function setAuthMode(mode){
 // O servidor regista cada login como um aparelho (limite de 5 por conta).
 // Guardar o ID em localStorage faz o mesmo browser reutilizar sempre o mesmo aparelho,
 // em vez de gastar um lugar novo em cada separador/sessão.
-function browserDeviceId(){
-  let id='';try{id=localStorage.getItem('itachi_browser_id')||sessionStorage.getItem('itachi_browser_id')||'';}catch{}
+// Um ID por conta neste navegador: o servidor liga cada ID a uma só conta, por isso
+// entrar com outro número no mesmo navegador não pode reutilizar o ID da primeira conta.
+let webPhone='';
+function browserDeviceId(ph){
+  const k='itachi_browser_id_'+String(ph||webPhone||'').replace(/[^0-9]/g,'');
+  let id='';try{id=localStorage.getItem(k)||'';}catch{}
   if(!id){id='web_'+Math.random().toString(36).slice(2)+Date.now().toString(36);}
-  try{localStorage.setItem('itachi_browser_id',id);}catch{}
+  try{localStorage.setItem(k,id);}catch{}
   return id.slice(0,128);
 }
 
@@ -1195,14 +1199,14 @@ $('authForm').addEventListener('submit',async ev=>{
   const b=$('authSubmit');
   b.disabled=true;b.textContent='A contactar o servidor…';
   try{
-    const payload={numero:phone,pin,dispositivo:browserDeviceId(),aparelho:'Portal Web ITACHI'};
+    const payload={numero:phone,pin,dispositivo:browserDeviceId(phone),aparelho:'Portal Web ITACHI'};
     if(authMode==='register'){const rf=($('authRef').value||'').trim();if(rf)payload.referral=rf;}
     const j=await api('/api/v4/auth/'+(authMode==='login'?'login':'register'),'POST',payload);
     if(!j.token){
       if(authMode==='register'){setAuthMode('login');try{sessionStorage.removeItem('itachi_ref');}catch{}$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.'+(j.referral&&j.referral.ok?' Convite aplicado.':'');return;}
       throw Error('O servidor não devolveu sessão.');
     }
-    token=j.token;
+    token=j.token;webPhone=phone;
     try{localStorage.setItem('itachi_session',JSON.stringify({t:token,p:phone}));}catch{}
     document.body.classList.add('logged');
     $('merchantPhone').textContent=phone;
@@ -2252,7 +2256,7 @@ setInterval(()=>{if(token&&!document.hidden&&['dashboard','orders','unknown','de
   if(authMode!=='login')return;
   let st=null;try{st=JSON.parse(localStorage.getItem('itachi_session')||'null');}catch{}
   if(!st||!st.t)return;
-  token=String(st.t);
+  token=String(st.t);webPhone=String(st.p||'');
   document.body.classList.add('logged');
   $('merchantPhone').textContent=st.p||'Sessão activa';
   let pg='';try{pg=sessionStorage.getItem('itachi_page')||'';}catch{}
