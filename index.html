@@ -1203,7 +1203,7 @@ $('authForm').addEventListener('submit',async ev=>{
     if(authMode==='register'){const rf=($('authRef').value||'').trim();if(rf)payload.referral=rf;}
     const j=await api('/api/v4/auth/'+(authMode==='login'?'login':'register'),'POST',payload);
     if(!j.token){
-      if(authMode==='register'){setAuthMode('login');try{sessionStorage.removeItem('itachi_ref');}catch{}$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.'+(j.referral&&j.referral.ok?' Convite aplicado.':'');return;}
+      if(authMode==='register'){setAuthMode('login');try{sessionStorage.removeItem('itachi_ref');}catch{}$('authError').style.color='var(--mint)';$('authError').textContent='Conta criada. Inicia sessão.'+(j.trial&&j.trial.days?' Tens '+j.trial.days+' dias de teste grátis.':'')+(j.referral&&j.referral.ok?' Convite aplicado.':'');return;}
       throw Error('O servidor não devolveu sessão.');
     }
     token=j.token;webPhone=phone;
