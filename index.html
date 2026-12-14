@@ -375,6 +375,18 @@ tbody tr:hover{background:var(--panel-2)}
   .login-h1{font-size:26px}
 }
 @media(max-width:420px){.kpis{grid-template-columns:1fr}.auth-tabs{font-size:11px}}
+/* Planos: pagina de vendas + selo */
+.sales-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:6px}
+.sale{position:relative;border:1px solid var(--border);border-radius:18px;padding:18px;background:var(--panel-2);display:flex;flex-direction:column;gap:8px}
+.sale.hot{border:2px solid var(--gold);box-shadow:0 8px 28px rgba(245,197,66,.18)}
+.sale.mine{outline:2px solid var(--mint)}
+.sale h3{margin:0;font-size:19px}.sale .tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.sale .big{font-size:28px;font-weight:800}.sale .big small{font-size:13px;font-weight:600;color:var(--muted)}
+.sale ul{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:5px;font-size:13px}
+.sale li.no{color:var(--muted);text-decoration:line-through;opacity:.6}
+.sale li b{display:inline-block;width:18px}
+.plan-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.avatar.lvl1{box-shadow:0 0 0 2px #CD7F32}.avatar.lvl2{box-shadow:0 0 0 2px #C0C7D1}.avatar.lvl3{box-shadow:0 0 0 2px #F5C542,0 0 12px rgba(245,197,66,.6)}
 </style>
 </head>
 <body>
@@ -501,7 +513,7 @@ tbody tr:hover{background:var(--panel-2)}
     <div class="profile">
       <div class="avatar">IT</div>
       <div class="profile-text">
-        <strong id="merchantName">Comerciante</strong>
+        <strong id="merchantName">Comerciante</strong><span id="planBadge"></span>
         <small id="merchantPhone">Sessão activa</small>
       </div>
     </div>
@@ -740,7 +752,13 @@ tbody tr:hover{background:var(--panel-2)}
 
   <div class="card" id="subscriptionArea"></div>
 
-  <div class="portal-split" style="margin-top:16px">
+  <div class="card" style="margin-top:16px" id="salesCard">
+    <div class="card-title">Escolhe o teu plano</div>
+    <div class="card-sub">Paga uma vez e ficas com estas funções durante o tempo do plano. Quanto maior o plano, mais funções e melhor o selo no teu perfil.</div>
+    <div id="salesArea" class="sales-grid"></div>
+  </div>
+
+  <div class="portal-split" style="margin-top:16px" id="payStep">
     <div class="card">
       <div class="card-title">1 · Plano e como pagar</div>
       <div id="planArea" class="portal-output"></div>
@@ -1211,7 +1229,7 @@ $('authForm').addEventListener('submit',async ev=>{
     document.body.classList.add('logged');
     $('merchantPhone').textContent=phone;
     $('authPin').value='';$('authConfirm').value='';
-    await loadDashboard();
+    await loadDashboard();loadPlanBadge();
     if(!dashboard)navigate('subscription'); // sem assinatura activa: leva logo ao pagamento
   }catch(e){
     $('authError').textContent=errorMessage(e);
@@ -2028,6 +2046,7 @@ let subPlan=null,subPlans=[],subPlanId=null;
 async function loadSubscription(){
   busy('subscriptionArea');busy('planArea');busy('payInfoArea','');busy('paymentHistory','A consultar histórico…');
   try{
+    await loadPlanBadge();
     const sub=await api('/subscription'); // Servidor V5: {active, expiresAt}
     const exp=sub.expiresAt||null;
     const days=exp?Math.ceil((Date.parse(exp)-Date.now())/86400000):null;
@@ -2035,20 +2054,23 @@ async function loadSubscription(){
     $('subscriptionArea').innerHTML=
       '<div class="card-head"><div><div class="card-title">Estado da assinatura</div><div class="card-sub">'+(exp?'Válida até '+safe(dateFmt(exp)):'Ainda sem assinatura activada')+'</div></div>'
       +'<span class="status '+(sub.active?(soon?'wait':'ok'):'fail')+'">'+(sub.active?(soon?'A expirar':'Activa'):'Inactiva')+'</span></div>'
+      +(myPlan&&myPlan.active&&myPlan.planName?'<div style="margin:6px 0">Plano: <b>'+safe(myPlan.planName)+'</b> '+badgeHtml(myPlan.badge)+'</div>':'')
+      +(myPlan&&myPlan.queued&&myPlan.queued.length?'<div class="portal-hint">Em pausa (volta depois): '+myPlan.queued.map(q=>safe(q.planName)+' · '+safe(q.days)+' dias').join(', ')+'</div>':'')
       +(sub.active&&days!=null?'<div class="portal-metric">'+Math.max(days,0)+' <small class="muted" style="font-size:13px;font-family:Manrope,sans-serif">dia(s) restantes</small></div>':'')
       +(sub.active?(soon?'<div class="portal-note">A assinatura termina em breve. Renova abaixo para não perderes o acesso.</div>':'')
         :'<div class="portal-note">Sem assinatura activa o painel, o WhatsApp e os pedidos ficam bloqueados. Segue os passos abaixo: <b>1)</b> paga, <b>2)</b> envia o comprovativo.</div>');
-    $('sideSub').textContent=sub.active?'Activa':'Inactiva';
+    $('sideSub').textContent=sub.active?('Activa'+(myPlan&&myPlan.planName?' · '+myPlan.planName:'')):'Inactiva';
     $('sideExpiry').textContent=exp?'Até '+dateFmt(exp):'—';
   }catch(e){fail('subscriptionArea',errorMessage(e));}
 
   try{
     const j=await api('/app/subscription/plans');
     const list=Array.isArray(j.plans)?j.plans:Array.isArray(j.planos)?j.planos:[];
+    planFeatures=Array.isArray(j.features)?j.features:[];if(j.current)myPlan=j.current;
     subPlans=list.filter(p=>p.available!==false&&p.enabled!==false&&p.priceCents!=null);
     subPlan=subPlans.find(p=>String(p.id)===String(subPlanId))||subPlans.find(p=>p.featured)||subPlans[0]||null;
     if(!subPlan){
-      $('planArea').innerHTML='<div class="portal-hint">Ainda não há planos disponíveis. Fala com o administrador.</div>';
+      $('planArea').innerHTML='<div class="portal-hint">Ainda não há planos disponíveis. Fala com o administrador.</div>';$('salesArea').innerHTML='';
     }else{
       renderPlanCards();
       await loadPayInfo();
@@ -2065,24 +2087,41 @@ async function loadSubscription(){
   }catch(e){$('paymentHistory').textContent=errorMessage(e);}
 }
 
+let planFeatures=[],myPlan=null;
+function badgeHtml(b){return b&&b.level>0?'<span class="plan-badge" style="color:'+safe(b.color||'var(--gold)')+'">'+safe((b.icon||'')+' '+(b.name||''))+'</span>':'';}
 function renderPlanCards(){
-  const multi=subPlans.length>1;
-  $('planArea').innerHTML=subPlans.map(p=>{
-    const sel=String(p.id)===String(subPlan.id);
-    return '<div class="plan'+(sel?' featured':'')+'" style="padding:16px;margin-bottom:10px">'
-      +(p.featured?'<span class="ribbon">RECOMENDADO</span>':'')
-      +'<h3>'+safe(p.name||(p.days?p.days+' dias':'Plano'))+'</h3>'
-      +(p.description?'<p style="margin:2px 0 8px">'+safe(p.description)+'</p>':'')
-      +(p.maxDevices?'<p style="margin:2px 0 8px">Até '+safe(p.maxDevices)+' aparelho(s)</p>':'')
-      +'<div class="price">'+safe(money(p.priceCents))+'<small> / '+safe(p.days||'—')+' dias</small></div>'
-      +(multi?'<button class="btn small plan-pick '+(sel?'primary':'')+'" data-plan-id="'+safe(p.id)+'" style="margin-top:10px"'+(sel?' disabled':'')+'>'+(sel?'✓ Escolhido':'Escolher')+'</button>':'')
+  const cur=myPlan&&myPlan.active?myPlan.planId:null;
+  $('salesArea').innerHTML=subPlans.map(p=>{
+    const fl=Array.isArray(p.features)?p.features:null;
+    const items=planFeatures.length?planFeatures.map(f=>{const ok=!fl||fl.includes(f.key);return '<li class="'+(ok?'':'no')+'"><b>'+(ok?'✓':'✗')+'</b>'+safe(f.label)+'</li>';}).join(''):'';
+    const mine=cur&&String(cur)===String(p.id);
+    return '<div class="sale'+(p.featured?' hot':'')+(mine?' mine':'')+'">'
+      +(p.badge&&p.badge.level>0?'<span class="tag" style="color:'+safe(p.badge.color)+'">'+safe(p.badge.icon+' Selo '+p.badge.name)+'</span>':'')
+      +(p.featured?'<span class="tag" style="color:var(--gold)">★ Mais escolhido</span>':'')
+      +'<h3>'+safe(p.name||(p.days+' dias'))+'</h3>'
+      +'<div class="big">'+safe(money(p.priceCents))+'<small> / '+safe(p.days)+' dias</small></div>'
+      +(p.description?'<div class="muted" style="font-size:13px">'+safe(p.description)+'</div>':'')
+      +'<ul>'+items+(p.maxDevices?'<li><b>▣</b>Até '+safe(p.maxDevices)+' aparelho(s)</li>':'')+'</ul>'
+      +'<button class="btn '+(p.featured?'primary':'')+' plan-pick" data-plan-id="'+safe(p.id)+'" style="margin-top:auto">'+(mine?'Renovar':'Adquirir')+'</button>'
       +'</div>';
-  }).join('')+'<div class="features"><span>Grupos e catálogo</span><span>Aparelhos autorizados</span><span>Dashboard e relatórios</span><span>Renovar soma dias à validade actual</span></div>';
+  }).join('');
+  $('planArea').innerHTML=subPlan?'<div class="plan featured" style="padding:14px"><h3>'+safe(subPlan.name)+'</h3><div class="price">'+safe(money(subPlan.priceCents))+'<small> / '+safe(subPlan.days)+' dias</small></div></div>'
+    +(myPlan&&myPlan.active&&myPlan.planId&&String(myPlan.planId)!==String(subPlan.id)?'<div class="portal-hint">Se este plano for maior que o actual, o actual fica em pausa e volta quando este acabar.</div>':''):'';
+}
+async function loadPlanBadge(){
+  try{
+    const p=await api('/app/plan');myPlan=p;
+    $('planBadge').innerHTML=badgeHtml(p.active?p.badge:null);
+    const av=document.querySelector('.profile .avatar');if(av){av.classList.remove('lvl1','lvl2','lvl3');if(p.active&&p.badge&&p.badge.level)av.classList.add('lvl'+p.badge.level);}
+    if(p.active&&p.planName)$('sideSub').textContent='Activa · '+p.planName;
+    return p;
+  }catch(e){return null;}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('.plan-pick');if(!b)return;
   subPlanId=b.dataset.planId;subPlan=subPlans.find(x=>String(x.id)===String(subPlanId))||subPlan;
   renderPlanCards();loadPayInfo();
+  const st=$('payStep');if(st)st.scrollIntoView({behavior:'smooth',block:'start'});
 });
 
 // Passo 1: instruções de pagamento (POST /app/subscription/checkout só devolve o destino; não cobra nada)
@@ -2262,7 +2301,7 @@ setInterval(()=>{if(token&&!document.hidden&&['dashboard','orders','unknown','de
   $('merchantPhone').textContent=st.p||'Sessão activa';
   let pg='';try{pg=sessionStorage.getItem('itachi_page')||'';}catch{}
   if(pg&&$('page-'+pg)&&pg!=='dashboard')navigate(pg);
-  try{await loadDashboard();}catch{}
+  try{await loadDashboard();}catch{}loadPlanBadge();
 })();
 </script>
 </body>

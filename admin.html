@@ -251,6 +251,10 @@ tr:last-child td{border-bottom:0}
           <div class="field"><label>Ordem de apresentação</label><input id="pOrder" type="number" min="0" max="999" value="0"></div>
         </div>
         <div class="field"><label>Descrição (opcional)</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Ex.: Melhor preço para começar"></div>
+        <div class="field"><label>Selo no perfil do comerciante</label><select id="pLevel"><option value="0">Sem selo</option><option value="1">🥉 Inicial (bronze)</option><option value="2">🥈 Básico (prata)</option><option value="3">🥇 Pro (ouro)</option></select></div>
+        <div class="field"><label>Funções incluídas neste plano (as funções especiais só ficam com quem paga o plano que as tem)</label>
+          <div id="pFeatures" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin-top:6px"></div>
+          <small class="muted">Sem nenhuma marcada = todas as funções (como os planos antigos).</small></div>
         <div class="field"><label>Máx. de aparelhos por conta (vazio = usar o padrão)</label><input id="pDevices" type="number" min="1" max="50" placeholder="Ex.: 5"></div>
         <div class="two">
           <div class="field"><label>Recompensa de convite (quando o convidado paga este plano)</label><select id="pRefType"><option value="none">Sem recompensa</option><option value="days">Dias adicionais</option><option value="percent">% de desconto na próxima compra</option></select></div>
@@ -649,6 +653,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=c=>Number.isFinite(Number(c))?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(c)/100)+' MT':'—';
 const phoneNorm=v=>String(v).replace(/\D/g,'').replace(/^258/,'');
 let plans=[],editingId=null,routesMissing=false;
+let allFeatures=[{key:'mb',label:'Vendas automáticas de pacotes normais (MB)'},{key:'sms_pagamentos',label:'Receber SMS de pagamento e enviar ao servidor'},{key:'stock',label:'Fornecimento de stock'},{key:'semanal',label:'Pacotes semanais'},{key:'mensal',label:'Pacotes mensais'},{key:'ilimitado',label:'Pacotes ilimitados'},{key:'sms_vendas',label:'Vendas por SMS'},{key:'ia',label:'Respostas com IA'},{key:'remoto',label:'Controlo remoto dos aparelhos'}];
+fetch(API+'/plans').then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.features)&&j.features.length){allFeatures=j.features;renderPlans();}}).catch(()=>{});
 function openFromHash(){const h=(location.hash||'').replace('#','');if(!h)return;const b=document.querySelector('[data-panel="'+h+'"]');if(b)b.click();}
 /* ===== PLANOS (rotas novas: GET/POST /admin/plans, PATCH/DELETE /admin/plans/:id) ===== */
 async function loadPlans(){
@@ -670,9 +676,9 @@ function renderPlans(){
   const a=$('plansArea');
   if(!plans.length){a.className='empty';a.textContent=routesMissing?'Sem dados: servidor ainda sem rotas de planos.':'Ainda não há planos. Cria o primeiro com “Novo plano”.';return;}
   a.className='table-wrap';
-  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Convite</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
+  a.innerHTML='<table><thead><tr><th>Nome</th><th>Dias</th><th>Preço</th><th>Aparelhos</th><th>Funções</th><th>Convite</th><th>Estado</th><th>Ordem</th><th></th></tr></thead><tbody>'
     +plans.map(p=>'<tr><td><b>'+esc(p.name||p.id)+'</b>'+(p.featured?' <span class="tag ready">Recomendado</span>':'')+(p.description?'<div class="muted" style="font-size:11px;margin-top:3px">'+esc(p.description)+'</div>':'')+'</td>'
-      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td><td class="mono">'+esc(p.referralRewardType==='days'?'+'+p.referralRewardValue+' dias':p.referralRewardType==='percent'?p.referralRewardValue+'%':'—')+'</td>'
+      +'<td class="mono">'+esc(p.days)+'</td><td class="price">'+esc(money(p.priceCents))+'</td><td class="mono">'+esc(p.maxDevices??'padrão')+'</td><td style="font-size:11px">'+(p.badge&&p.level?esc(p.badge.icon+' ')+'':'')+(Array.isArray(p.features)?esc(p.features.map(k=>(allFeatures.find(f=>f.key===k)||{label:k}).label).join(' · ')):'Todas')+'</td><td class="mono">'+esc(p.referralRewardType==='days'?'+'+p.referralRewardValue+' dias':p.referralRewardType==='percent'?p.referralRewardValue+'%':'—')+'</td>'
       +'<td><span class="tag '+(p.enabled===false?'wait':'ready')+'">'+(p.enabled===false?'Inactivo':'Activo')+'</span></td>'
       +'<td class="mono">'+esc(p.sortOrder??0)+'</td>'
       +'<td style="white-space:nowrap"><button class="btn mini" data-edit="'+esc(p.id)+'">Editar</button> <button class="btn mini danger" data-del="'+esc(p.id)+'">Remover</button></td></tr>').join('')
@@ -690,6 +696,9 @@ function openForm(id){
   $('pPrice').value=p&&p.priceCents!=null?(p.priceCents/100).toFixed(2):'';
   $('pOrder').value=p?.sortOrder??0;$('pDesc').value=p?.description||'';$('pDevices').value=p?.maxDevices??'';$('pRefType').value=p?.referralRewardType||'none';$('pRefValue').value=p?.referralRewardValue??'';
   $('pEnabled').value=String(p?p.enabled!==false:true);$('pFeatured').value=String(!!p?.featured);
+  $('pLevel').value=String(p?.level??0);
+  const fs=Array.isArray(p?.features)?p.features:[];
+  $('pFeatures').innerHTML=allFeatures.map(f=>'<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:12.5px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text);margin:0;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" value="'+esc(f.key)+'"'+(fs.includes(f.key)?' checked':'')+'><span>'+esc(f.label)+'</span></label>').join('');
   $('planForm').hidden=false;$('pName').focus();$('planForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
 function closeForm(){$('planForm').hidden=true;editingId=null;}
@@ -704,7 +713,7 @@ async function savePlan(){
   if(maxDevices!==null&&(!Number.isInteger(maxDevices)||maxDevices<1||maxDevices>50)){wait('Máx. de aparelhos: número inteiro entre 1 e 50 (ou vazio para usar o padrão).');return;}
   const rType=$('pRefType').value,rVal=Number($('pRefValue').value||0);
   if(rType!=='none'&&(!Number.isInteger(rVal)||rVal<1||rVal>(rType==='percent'?100:365))){wait(rType==='percent'?'Recompensa: percentagem entre 1 e 100.':'Recompensa: dias entre 1 e 365.');return;}
-  const body={referralRewardType:rType,referralRewardValue:rType==='none'?0:rVal,maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
+  const body={referralRewardType:rType,referralRewardValue:rType==='none'?0:rVal,maxDevices,name,days,priceCents,description:$('pDesc').value.trim(),enabled:$('pEnabled').value==='true',featured:$('pFeatured').value==='true',level:Number($('pLevel').value)||0,features:(()=>{const k=[...document.querySelectorAll('#pFeatures input:checked')].map(i=>i.value);return k.length?k:null;})(),sortOrder:Math.max(0,Math.min(999,Number($('pOrder').value)||0))};
   const b=$('saveBtn');b.disabled=true;wait('A guardar…');
   try{
     const r=editingId?await adminFetch('/admin/plans/'+encodeURIComponent(editingId),'PATCH',body):await adminFetch('/admin/plans','POST',body);
